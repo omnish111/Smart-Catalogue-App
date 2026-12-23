@@ -206,9 +206,9 @@ export default function ProductDetailPage() {
   const activeTabId = `product-lang-tab-${activeLang}`;
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-6 lg:h-[calc(100dvh-7rem)] lg:overflow-hidden">
+      {/* Header (fixed on desktop) */}
+      <div className="flex shrink-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <Link
           href="/products"
           className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
@@ -243,9 +243,9 @@ export default function ProductDetailPage() {
       </div>
 
       {/* Main Content */}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        {/* Media Column (pinned on desktop while details scroll) */}
-        <div className="space-y-3 lg:sticky lg:top-24 lg:col-span-6 lg:self-start">
+      <div className="grid grid-cols-1 items-start gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:items-stretch">
+        {/* Media Column (fixed on desktop while only right details panel scrolls) */}
+        <div className="space-y-3 lg:col-span-6 lg:min-h-0 lg:overflow-hidden">
           <Card className="overflow-hidden p-3 sm:p-4">
             {hasBeforeAfter && compareMode && imageMeta.originalUrl && imageMeta.displayUrl ? (
               <BeforeAfterSlider
@@ -318,8 +318,8 @@ export default function ProductDetailPage() {
           </Card>
         </div>
 
-        {/* Details Column */}
-        <div className="space-y-5 lg:col-span-6">
+        {/* Details Column (independent scroll frame on desktop) */}
+        <div className="space-y-5 lg:col-span-6 lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pb-2 lg:pr-2">
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="outline">{product.category}</Badge>
