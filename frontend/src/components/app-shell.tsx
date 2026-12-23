@@ -16,7 +16,18 @@ import {
 import { useAuth } from "@/components/providers/auth-provider";
 import { useHealth } from "@/components/providers/health-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn, getInitials } from "@/lib/utils";
@@ -56,12 +67,20 @@ function SidebarContent({
 }) {
   const { user, isAdmin, logout } = useAuth();
   const router = useRouter();
+  const [signOutOpen, setSignOutOpen] = React.useState(false);
+  const [isSigningOut, setIsSigningOut] = React.useState(false);
 
   const visibleItems = NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin);
 
   const handleSignOut = async () => {
-    await logout();
-    router.replace("/login");
+    setIsSigningOut(true);
+    try {
+      await logout();
+      setSignOutOpen(false);
+      router.replace("/login");
+    } finally {
+      setIsSigningOut(false);
+    }
   };
 
   return (
@@ -125,16 +144,40 @@ function SidebarContent({
               <p className="truncate text-xs text-muted-foreground">{user?.email}</p>
             </div>
           </div>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={() => void handleSignOut()}
-            aria-label="Sign out"
-            title="Sign out"
-            className="shrink-0 text-muted-foreground hover:text-destructive"
-          >
-            <LogOut className="h-4 w-4" />
-          </Button>
+          <AlertDialog open={signOutOpen} onOpenChange={setSignOutOpen}>
+            <AlertDialogTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Sign out"
+                title="Sign out"
+                className="shrink-0 text-muted-foreground hover:text-destructive"
+              >
+                <LogOut className="h-4 w-4" />
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Sign out?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Are you sure you want to sign out of your account? You will need to sign in again to access the catalogue.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel disabled={isSigningOut}>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  disabled={isSigningOut}
+                  className={buttonVariants({ variant: "destructive" })}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    void handleSignOut();
+                  }}
+                >
+                  {isSigningOut ? "Signing out..." : "Sign out"}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </div>
       </div>
     </div>
