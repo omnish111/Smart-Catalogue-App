@@ -122,7 +122,7 @@ export default function ProfilePage() {
 
       {/* Account overview */}
       <Card>
-        <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:p-6">
+        <CardContent className="flex flex-col gap-4 p-5 pt-5 sm:flex-row sm:items-center sm:p-6 sm:pt-6">
           <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary/10 font-display text-lg font-bold text-primary">
             {getInitials(user?.name)}
           </div>

@@ -258,7 +258,7 @@ export default function ProductsPage() {
           const Icon = kpi.icon;
           return (
             <Card key={kpi.label}>
-              <CardContent className="flex items-center justify-between gap-3 p-4 sm:p-5">
+              <CardContent className="flex items-center justify-between gap-3 p-4 pt-4 sm:p-5 sm:pt-5">
                 <div className="min-w-0">
                   <p className="truncate text-xs font-medium text-muted-foreground">
                     {kpi.label}
@@ -284,7 +284,7 @@ export default function ProductsPage() {
 
       {/* Filter Toolbar */}
       <Card>
-        <CardContent className="flex flex-col gap-3 p-4 lg:flex-row lg:items-center">
+        <CardContent className="flex flex-col gap-3 p-4 pt-4 sm:p-4 sm:pt-4 lg:flex-row lg:items-center">
           <div className="relative flex-1">
             <Search
               className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
