@@ -245,7 +245,7 @@ export default function ProductDetailPage() {
       {/* Main Content */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         {/* Media Column */}
-        <div className="space-y-3 lg:col-span-6">
+        <div className="space-y-5 lg:col-span-6">
           <Card className="overflow-hidden p-3 sm:p-4">
             {hasBeforeAfter && compareMode && imageMeta.originalUrl && imageMeta.displayUrl ? (
               <BeforeAfterSlider
@@ -315,6 +315,52 @@ export default function ProductDetailPage() {
                 </div>
               </div>
             ) : null}
+          </Card>
+
+          {/* Metadata Card */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm">Catalogue metadata</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
+                <div>
+                  <dt className="text-xs text-muted-foreground">SKU</dt>
+                  <dd className="mt-0.5 font-medium text-foreground">
+                    {product.sku || "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Storage provider</dt>
+                  <dd className="mt-0.5 font-medium capitalize text-foreground">
+                    {product.imageStorageProvider ?? "None"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <UserIcon className="h-3 w-3" aria-hidden="true" />
+                    Owner
+                  </dt>
+                  <dd className="mt-0.5 space-y-0.5">
+                    <p className="font-medium text-foreground">
+                      {product.ownerName || "Unknown"}
+                    </p>
+                    {product.ownerEmail ? (
+                      <p className="text-xs text-muted-foreground">{product.ownerEmail}</p>
+                    ) : null}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="flex items-center gap-1 text-xs text-muted-foreground">
+                    <Calendar className="h-3 w-3" aria-hidden="true" />
+                    Last updated
+                  </dt>
+                  <dd className="mt-0.5 font-medium text-foreground">
+                    {formatDateTime(product.updatedAt)}
+                  </dd>
+                </div>
+              </dl>
+            </CardContent>
           </Card>
         </div>
 
@@ -431,52 +477,6 @@ export default function ProductDetailPage() {
                   ))}
                 </div>
               ) : null}
-            </CardContent>
-          </Card>
-
-          {/* Metadata Card */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm">Catalogue metadata</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
-                <div>
-                  <dt className="text-xs text-muted-foreground">SKU</dt>
-                  <dd className="mt-0.5 font-medium text-foreground">
-                    {product.sku || "—"}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">Storage provider</dt>
-                  <dd className="mt-0.5 font-medium capitalize text-foreground">
-                    {product.imageStorageProvider ?? "None"}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="flex items-center gap-1 text-xs text-muted-foreground">
-                    <UserIcon className="h-3 w-3" aria-hidden="true" />
-                    Owner
-                  </dt>
-                  <dd className="mt-0.5 space-y-0.5">
-                    <p className="font-medium text-foreground">
-                      {product.ownerName || "Unknown"}
-                    </p>
-                    {product.ownerEmail ? (
-                      <p className="text-xs text-muted-foreground">{product.ownerEmail}</p>
-                    ) : null}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="flex items-center gap-1 text-xs text-muted-foreground">
-                    <Calendar className="h-3 w-3" aria-hidden="true" />
-                    Last updated
-                  </dt>
-                  <dd className="mt-0.5 font-medium text-foreground">
-                    {formatDateTime(product.updatedAt)}
-                  </dd>
-                </div>
-              </dl>
             </CardContent>
           </Card>
         </div>
