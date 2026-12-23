@@ -244,6 +244,38 @@ describe('Third-Party Integrations (Gemini Image, Gemini Text, Azure Translator 
     });
   });
 
+  it('returns clear GEMINI_MODEL_NOT_FOUND error when a configured model returns 404', async () => {
+    process.env.GEMINI_API_KEY = 'fake-test-key';
+    process.env.GEMINI_TEXT_MODEL = 'gemini-1.5-flash';
+    const agent = await loginUser();
+
+    const notFoundErr = Object.assign(new Error('models/gemini-1.5-flash is not found'), {
+      status: 404,
+    });
+    mockGenerateContent.mockRejectedValue(notFoundErr);
+
+    const res = await agent.post('/api/integrations/generate-description').send({
+      name: 'Studio Ceramic Mug',
+    });
+    expect(res.status).toBe(502);
+    expect(res.body.error.code).toBe('GEMINI_MODEL_NOT_FOUND');
+    expect(res.body.error.message).toContain('gemini-1.5-flash');
+    expect(res.body.error.message).toContain('GEMINI_TEXT_MODEL');
+
+    process.env.GEMINI_IMAGE_MODEL = 'missing-image-model';
+    const imgRes = await agent.post('/api/integrations/enhance-image').send({
+      mode: 'generate',
+      productName: 'Studio Ceramic Mug',
+    });
+    expect(imgRes.status).toBe(502);
+    expect(imgRes.body.error.code).toBe('GEMINI_MODEL_NOT_FOUND');
+    expect(imgRes.body.error.message).toContain('missing-image-model');
+    expect(imgRes.body.error.message).toContain('GEMINI_IMAGE_MODEL');
+
+    delete process.env.GEMINI_TEXT_MODEL;
+    delete process.env.GEMINI_IMAGE_MODEL;
+  });
+
   it('translates name and description via Azure Translator v3.0 POST with subscription headers', async () => {
     process.env.AZURE_TRANSLATOR_KEY = 'fake-azure-key';
     process.env.AZURE_TRANSLATOR_REGION = 'centralindia';

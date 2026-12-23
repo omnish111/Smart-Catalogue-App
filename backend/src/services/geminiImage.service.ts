@@ -62,7 +62,7 @@ function extractInlineImage(response: {
   return null;
 }
 
-function mapGeminiError(err: unknown, contextLabel: string): AppError {
+function mapGeminiError(err: unknown, contextLabel: string, model: string, envVarName: string): AppError {
   if (err instanceof AppError) return err;
 
   const status =
@@ -85,6 +85,12 @@ function mapGeminiError(err: unknown, contextLabel: string): AppError {
     return AppError.badGateway(
       `Gemini ${contextLabel} authentication failed. Verify GEMINI_API_KEY configuration.`,
       'GEMINI_AUTH_ERROR',
+    );
+  }
+  if (status === 404 || lower.includes('not_found') || lower.includes('not found')) {
+    return AppError.badGateway(
+      `Configured Gemini model "${model}" was not found or is unsupported. Update ${envVarName} in backend/.env.`,
+      'GEMINI_MODEL_NOT_FOUND',
     );
   }
   return AppError.badGateway(
@@ -232,7 +238,7 @@ export async function enhanceOrGenerateImage(
       extracted = extractInlineImage(fallbackAttempt);
     }
   } catch (err) {
-    throw mapGeminiError(err, 'image');
+    throw mapGeminiError(err, 'image', model, 'GEMINI_IMAGE_MODEL');
   }
 
   if (!extracted) {

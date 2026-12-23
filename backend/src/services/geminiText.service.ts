@@ -38,7 +38,7 @@ const TONE_GUIDANCE: Readonly<Record<DescriptionTone, string>> = {
   concise: 'Use crisp, direct, benefit-first copy with zero fluff.',
 };
 
-function mapGeminiTextError(err: unknown): AppError {
+function mapGeminiTextError(err: unknown, model: string): AppError {
   if (err instanceof AppError) return err;
 
   const status =
@@ -61,6 +61,12 @@ function mapGeminiTextError(err: unknown): AppError {
     return AppError.badGateway(
       'Gemini text authentication failed. Verify GEMINI_API_KEY configuration.',
       'GEMINI_AUTH_ERROR',
+    );
+  }
+  if (status === 404 || lower.includes('not_found') || lower.includes('not found')) {
+    return AppError.badGateway(
+      `Configured Gemini model "${model}" was not found or is unsupported. Update GEMINI_TEXT_MODEL in backend/.env.`,
+      'GEMINI_MODEL_NOT_FOUND',
     );
   }
   return AppError.badGateway(
@@ -125,7 +131,7 @@ export async function generateProductDescription(
     });
     rawText = response.text;
   } catch (err) {
-    throw mapGeminiTextError(err);
+    throw mapGeminiTextError(err, model);
   }
 
   if (!rawText) {
