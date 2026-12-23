@@ -87,7 +87,7 @@ export default function LoginPage() {
             <ul className="space-y-3 pt-2 text-xs text-slate-300">
               <li className="flex items-center gap-2.5">
                 <Wand2 className="h-4 w-4 shrink-0 text-teal-400" aria-hidden="true" />
-                <span>Gemini image enhancement with before/after slider</span>
+                <span>AI image enhancement</span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Sparkles className="h-4 w-4 shrink-0 text-indigo-400" aria-hidden="true" />
@@ -100,9 +100,6 @@ export default function LoginPage() {
             </ul>
           </div>
 
-          <p className="text-xs text-slate-400">
-            Session protected via HttpOnly cookies.
-          </p>
         </div>
 
         {/* Right sign-in form */}
@@ -170,32 +167,6 @@ export default function LoginPage() {
                 Sign in
               </Button>
             </form>
-
-            {/* Local dev seed-account helper hint */}
-            {process.env.NODE_ENV !== "production" ? (
-              <div className="rounded-lg border border-border bg-muted/50 px-3.5 py-3 text-xs text-muted-foreground space-y-2">
-                <p className="font-medium text-foreground">
-                  Local dev seed accounts{" "}
-                  <span className="font-normal text-muted-foreground">
-                    (after <code className="rounded bg-card px-1 py-0.5 text-[11px]">npm run seed</code>)
-                  </span>
-                </p>
-                <div className="grid gap-1.5 font-mono text-[11px] text-foreground">
-                  <div className="flex flex-wrap items-center justify-between gap-1 rounded bg-card px-2 py-1 border border-border/70">
-                    <span className="font-sans font-medium text-muted-foreground">Admin</span>
-                    <span>admin@catalogue.local / Admin1234!</span>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-1 rounded bg-card px-2 py-1 border border-border/70">
-                    <span className="font-sans font-medium text-muted-foreground">Editor</span>
-                    <span>editor@catalogue.local / Editor1234!</span>
-                  </div>
-                </div>
-                <p className="text-[11px] leading-relaxed">
-                  Defaults can be overridden via{" "}
-                  <code className="rounded bg-card px-1 py-0.5 text-[11px]">backend/.env</code>.
-                </p>
-              </div>
-            ) : null}
 
             <p className="text-center text-sm text-muted-foreground">
               Need an account?{" "}
