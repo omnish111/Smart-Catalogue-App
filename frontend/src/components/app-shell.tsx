@@ -4,16 +4,11 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  Database,
-  Globe,
   HardDrive,
   LogOut,
   Menu,
   Package,
   PlusCircle,
-  RefreshCw,
-  ShieldAlert,
-  Sparkles,
   User as UserIcon,
   Users,
   X,
@@ -52,18 +47,6 @@ function getPageTitle(pathname: string): string {
   return "Catalogue";
 }
 
-function StatusDot({ active }: { active: boolean }) {
-  return (
-    <span
-      className={cn(
-        "h-2 w-2 shrink-0 rounded-full",
-        active ? "bg-emerald-500" : "bg-amber-500"
-      )}
-      aria-hidden="true"
-    />
-  );
-}
-
 function SidebarContent({
   pathname,
   onNavigate,
@@ -72,9 +55,7 @@ function SidebarContent({
   onNavigate?: () => void;
 }) {
   const { user, isAdmin, logout } = useAuth();
-  const { health, isLoading: healthLoading, isReachable, refreshHealth } = useHealth();
   const router = useRouter();
-  const [refreshing, setRefreshing] = React.useState(false);
 
   const visibleItems = NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin);
 
@@ -82,19 +63,6 @@ function SidebarContent({
     await logout();
     router.replace("/login");
   };
-
-  const handleRefreshHealth = async () => {
-    setRefreshing(true);
-    await refreshHealth();
-    setRefreshing(false);
-  };
-
-  const geminiReady = Boolean(
-    health?.integrations.geminiImage.configured && health?.integrations.geminiText.configured
-  );
-  const translateReady = Boolean(health?.integrations.azureTranslator.configured);
-  const storageLabel =
-    health?.storageProvider === "imagekit" ? "ImageKit CDN" : "Local storage";
 
   return (
     <div className="flex h-full flex-col bg-sidebar text-sidebar-foreground">
@@ -142,79 +110,6 @@ function SidebarContent({
           );
         })}
       </nav>
-
-      {/* Live system status */}
-      <div className="border-t border-sidebar-border px-4 py-3.5">
-        <div className="mb-2.5 flex items-center justify-between">
-          <span className="text-xs font-medium text-muted-foreground">System status</span>
-          <button
-            type="button"
-            onClick={() => void handleRefreshHealth()}
-            className="rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
-            aria-label="Refresh system status"
-            title="Refresh system status"
-          >
-            <RefreshCw className={cn("h-3.5 w-3.5", refreshing && "animate-spin")} />
-          </button>
-        </div>
-
-        {healthLoading ? (
-          <div className="space-y-2">
-            <Skeleton className="h-4 w-full" />
-            <Skeleton className="h-4 w-4/5" />
-          </div>
-        ) : !isReachable || !health ? (
-          <div className="flex items-center gap-2 rounded-md border border-red-200 bg-red-50 px-2.5 py-2 text-xs text-red-800 dark:border-red-900 dark:bg-red-950/50 dark:text-red-200">
-            <ShieldAlert className="h-3.5 w-3.5 shrink-0" />
-            <span>API unreachable</span>
-          </div>
-        ) : (
-          <ul className="space-y-1.5 text-xs">
-            <li className="flex items-center justify-between gap-2 text-foreground">
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                <Database className="h-3.5 w-3.5" aria-hidden="true" />
-                Database
-              </span>
-              <span className="flex items-center gap-1.5 font-medium">
-                <StatusDot active={health.database === "connected" || health.status === "ok"} />
-                {health.database || "ok"}
-              </span>
-            </li>
-            <li className="flex items-center justify-between gap-2 text-foreground">
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                <HardDrive className="h-3.5 w-3.5" aria-hidden="true" />
-                Storage
-              </span>
-              <span className="font-medium">{storageLabel}</span>
-            </li>
-            <li className="flex items-center justify-between gap-2 text-foreground">
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                Gemini AI
-              </span>
-              <span className="flex items-center gap-1.5 font-medium">
-                <StatusDot active={geminiReady} />
-                {geminiReady
-                  ? "Ready"
-                  : health.integrations.geminiImage.configured ||
-                      health.integrations.geminiText.configured
-                    ? "Partial"
-                    : "Key missing"}
-              </span>
-            </li>
-            <li className="flex items-center justify-between gap-2 text-foreground">
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                <Globe className="h-3.5 w-3.5" aria-hidden="true" />
-                Translate
-              </span>
-              <span className="flex items-center gap-1.5 font-medium">
-                <StatusDot active={translateReady} />
-                {translateReady ? "Ready" : "Key missing"}
-              </span>
-            </li>
-          </ul>
-        )}
-      </div>
 
       {/* User profile footer */}
       <div className="border-t border-sidebar-border p-3">
