@@ -4,7 +4,6 @@ import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  HardDrive,
   LogOut,
   Menu,
   Package,
@@ -14,7 +13,6 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
-import { useHealth } from "@/components/providers/health-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
   AlertDialog,
@@ -160,7 +158,7 @@ function SidebarContent({
               <AlertDialogHeader>
                 <AlertDialogTitle>Sign out?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  Are you sure you want to sign out of your account? You will need to sign in again to access the catalogue.
+                  Are you sure you want to sign out of your account?
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -188,7 +186,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, isLoading } = useAuth();
-  const { health, isReachable } = useHealth();
   const [mobileMenuPath, setMobileMenuPath] = React.useState<string | null>(null);
   const mobileOpen = mobileMenuPath === pathname;
 
@@ -277,19 +274,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2.5">
-            {health ? (
-              <Badge
-                variant={health.storageProvider === "imagekit" ? "studio" : "secondary"}
-                className="hidden sm:inline-flex"
-              >
-                <HardDrive className="h-3 w-3" aria-hidden="true" />
-                {health.storageProvider === "imagekit" ? "ImageKit" : "Local"}
-              </Badge>
-            ) : !isReachable ? (
-              <Badge variant="destructive" className="hidden sm:inline-flex">
-                Offline
-              </Badge>
-            ) : null}
             <ThemeToggle />
           </div>
         </header>
