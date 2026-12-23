@@ -47,12 +47,12 @@ export const login = asyncHandler(async (req: Request, res: Response) => {
 
   const user = await UserModel.findOne({ email }).select('+passwordHash');
   if (!user) {
-    throw AppError.unauthorized('Invalid email or password.', 'INVALID_CREDENTIALS');
+    throw AppError.notFound('No account found with this email address.', 'USER_NOT_FOUND');
   }
 
   const passwordMatch = await bcrypt.compare(password, user.passwordHash);
   if (!passwordMatch) {
-    throw AppError.unauthorized('Invalid email or password.', 'INVALID_CREDENTIALS');
+    throw AppError.unauthorized('Incorrect password. Please try again.', 'INVALID_PASSWORD');
   }
 
   if (!user.isActive) {

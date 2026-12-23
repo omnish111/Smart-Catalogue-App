@@ -112,11 +112,21 @@ describe('Health & Authentication API', () => {
     const unauthMe = await agent.get('/api/auth/me');
     expect(unauthMe.status).toBe(401);
 
+    const missingUser = await agent.post('/api/auth/login').send({
+      email: 'nobody@example.com',
+      password: 'OldPassword123!',
+    });
+    expect(missingUser.status).toBe(404);
+    expect(missingUser.body.error.code).toBe('USER_NOT_FOUND');
+    expect(missingUser.body.error.message).toBe('No account found with this email address.');
+
     const badLogin = await agent.post('/api/auth/login').send({
       email: 'clara@example.com',
       password: 'OldPassword123!',
     });
     expect(badLogin.status).toBe(401);
+    expect(badLogin.body.error.code).toBe('INVALID_PASSWORD');
+    expect(badLogin.body.error.message).toBe('Incorrect password. Please try again.');
 
     const goodLogin = await agent.post('/api/auth/login').send({
       email: 'clara@example.com',
