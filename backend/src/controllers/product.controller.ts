@@ -36,7 +36,7 @@ function getSortOrder(sort: ProductSort): Record<string, SortOrder> {
 function assertOwnerOrAdmin(product: IProduct, req: Request): void {
   const user = req.user;
   if (!user) throw AppError.unauthorized();
-  const isOwner = product.ownerId.equals(user._id);
+  const isOwner = Boolean(product.ownerId && product.ownerId.equals(user._id));
   const isAdmin = user.role === 'admin';
   if (!isOwner && !isAdmin) {
     throw AppError.forbidden(

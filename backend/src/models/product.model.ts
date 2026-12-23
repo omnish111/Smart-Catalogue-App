@@ -228,11 +228,26 @@ interface PopulatedOwner {
 }
 
 export function serializeProduct(product: IProduct): SerializedProduct {
-  const ownerField = product.ownerId as unknown as PopulatedOwner | mongoose.Types.ObjectId;
+  const ownerField = product.ownerId as unknown as
+    | PopulatedOwner
+    | mongoose.Types.ObjectId
+    | null
+    | undefined;
   const isPopulated =
-    typeof ownerField === 'object' && ownerField !== null && 'name' in ownerField && !(ownerField instanceof mongoose.Types.ObjectId);
+    typeof ownerField === 'object' &&
+    ownerField !== null &&
+    '_id' in ownerField &&
+    !(ownerField instanceof mongoose.Types.ObjectId);
 
-  const ownerId = isPopulated ? ownerField._id.toString() : ownerField.toString();
+  const ownerId =
+    ownerField == null
+      ? ''
+      : isPopulated
+        ? ownerField._id.toString()
+        : ownerField.toString();
+  const ownerName =
+    ownerField == null ? 'Deleted user' : isPopulated ? ownerField.name : undefined;
+  const ownerEmail = isPopulated ? ownerField.email : undefined;
 
   return {
     id: product._id.toString(),
@@ -262,8 +277,8 @@ export function serializeProduct(product: IProduct): SerializedProduct {
       updatedAt: t.updatedAt instanceof Date ? t.updatedAt.toISOString() : String(t.updatedAt),
     })),
     ownerId,
-    ...(isPopulated && ownerField.name ? { ownerName: ownerField.name } : {}),
-    ...(isPopulated && ownerField.email ? { ownerEmail: ownerField.email } : {}),
+    ...(ownerName ? { ownerName } : {}),
+    ...(ownerEmail ? { ownerEmail } : {}),
     createdAt: product.createdAt instanceof Date ? product.createdAt.toISOString() : String(product.createdAt),
     updatedAt: product.updatedAt instanceof Date ? product.updatedAt.toISOString() : String(product.updatedAt),
   };

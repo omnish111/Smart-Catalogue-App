@@ -291,4 +291,44 @@ describe('Products CRUD, Ownership, Translations & Upload', () => {
     const removedRes = await request(app).get(`/uploads/${upload1.body.storageKey}`);
     expect(removedRes.status).toBe(404);
   });
+
+  it('safely lists, reads, updates, and deletes products whose owner user was deleted', async () => {
+    const { user: owner, agent: ownerAgent } = await loginAs(
+      'deleted-owner@example.com',
+      'user',
+      'Soon Deleted',
+    );
+    const { agent: admin } = await loginAs('orphan-admin@example.com', 'admin', 'Admin');
+
+    const created = await ownerAgent.post('/api/products').send({
+      name: 'Orphaned Lamp',
+      category: 'Lighting',
+      description: 'Owned by a user who will be removed.',
+      priceCents: 4900,
+      stock: 3,
+    });
+    expect(created.status).toBe(201);
+    const productId = created.body.product.id as string;
+
+    // Delete the owner directly (simulating admin deleting a user who owns products)
+    await UserModel.findByIdAndDelete(owner._id);
+
+    const listRes = await admin.get('/api/products?sort=newest&page=1&limit=12');
+    expect(listRes.status).toBe(200);
+    const orphan = listRes.body.items.find((p: { id: string }) => p.id === productId);
+    expect(orphan).toBeDefined();
+    expect(orphan.ownerId).toBe('');
+    expect(orphan.ownerName).toBe('Deleted user');
+
+    const getRes = await admin.get(`/api/products/${productId}`);
+    expect(getRes.status).toBe(200);
+    expect(getRes.body.product.ownerName).toBe('Deleted user');
+
+    const patchRes = await admin.patch(`/api/products/${productId}`).send({ stock: 9 });
+    expect(patchRes.status).toBe(200);
+    expect(patchRes.body.product.stock).toBe(9);
+
+    const delRes = await admin.delete(`/api/products/${productId}`);
+    expect(delRes.status).toBe(200);
+  });
 });
