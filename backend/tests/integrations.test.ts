@@ -39,10 +39,12 @@ async function loginUser() {
   return agent;
 }
 
-describe('Third-Party Integrations (Gemini Image, Gemini Text, Google Translate v2, ImageKit)', () => {
+describe('Third-Party Integrations (Gemini Image, Gemini Text, Azure Translator v3, ImageKit)', () => {
   afterEach(() => {
     delete process.env.GEMINI_API_KEY;
-    delete process.env.GOOGLE_TRANSLATE_API_KEY;
+    delete process.env.AZURE_TRANSLATOR_KEY;
+    delete process.env.AZURE_TRANSLATOR_REGION;
+    delete process.env.AZURE_TRANSLATOR_ENDPOINT;
     delete process.env.STORAGE_PROVIDER;
     delete process.env.IMAGEKIT_PUBLIC_KEY;
     delete process.env.IMAGEKIT_PRIVATE_KEY;
@@ -75,7 +77,7 @@ describe('Third-Party Integrations (Gemini Image, Gemini Text, Google Translate 
     });
     expect(trRes.status).toBe(503);
     expect(trRes.body.error.severity).toBe('warning');
-    expect(trRes.body.error.message).toContain('GOOGLE_TRANSLATE_API_KEY');
+    expect(trRes.body.error.message).toContain('AZURE_TRANSLATOR_KEY');
 
     process.env.STORAGE_PROVIDER = 'imagekit';
     const ikRes = await agent
@@ -242,20 +244,17 @@ describe('Third-Party Integrations (Gemini Image, Gemini Text, Google Translate 
     });
   });
 
-  it('translates name and description via Google Cloud Translation v2 POST with header key', async () => {
-    process.env.GOOGLE_TRANSLATE_API_KEY = 'fake-translate-key';
+  it('translates name and description via Azure Translator v3.0 POST with subscription headers', async () => {
+    process.env.AZURE_TRANSLATOR_KEY = 'fake-azure-key';
+    process.env.AZURE_TRANSLATOR_REGION = 'centralindia';
     const agent = await loginUser();
 
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(
-        JSON.stringify({
-          data: {
-            translations: [
-              { translatedText: 'Taza de cerámica', detectedSourceLanguage: 'en' },
-              { translatedText: 'Hecha a mano.', detectedSourceLanguage: 'en' },
-            ],
-          },
-        }),
+        JSON.stringify([
+          { translations: [{ text: 'Taza de cerámica', to: 'es' }] },
+          { translations: [{ text: 'Hecha a mano.', to: 'es' }] },
+        ]),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       ),
     );
@@ -274,12 +273,20 @@ describe('Third-Party Integrations (Gemini Image, Gemini Text, Google Translate 
       languageName: 'Spanish',
       translatedName: 'Taza de cerámica',
       translatedDescription: 'Hecha a mano.',
-      provider: 'google-translate-v2',
+      provider: 'azure-translator-v3',
     });
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const [url, init] = fetchSpy.mock.calls[0];
-    expect(String(url)).toBe('https://translation.googleapis.com/language/translate/v2');
-    expect((init?.headers as Record<string, string>)['x-goog-api-key']).toBe('fake-translate-key');
+    expect(String(url)).toBe(
+      'https://api.cognitive.microsofttranslator.com/translate?api-version=3.0&to=es&from=en',
+    );
+    const headers = init?.headers as Record<string, string>;
+    expect(headers['Ocp-Apim-Subscription-Key']).toBe('fake-azure-key');
+    expect(headers['Ocp-Apim-Subscription-Region']).toBe('centralindia');
+    expect(JSON.parse(String(init?.body))).toEqual([
+      { Text: 'Ceramic Mug' },
+      { Text: 'Handcrafted.' },
+    ]);
   });
 });

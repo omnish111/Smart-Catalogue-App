@@ -3,7 +3,9 @@ import dotenv from 'dotenv';
 import { z } from 'zod';
 import { STORAGE_PROVIDERS, type StorageProvider } from './constants';
 
-dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+if (process.env.NODE_ENV !== 'test') {
+  dotenv.config({ path: path.resolve(process.cwd(), '.env') });
+}
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -29,7 +31,9 @@ const envSchema = z.object({
   GEMINI_IMAGE_MODEL: z.string().default('gemini-nano-banana-2.1'),
   GEMINI_TEXT_MODEL: z.string().default('gemini-3.8-flash'),
 
-  GOOGLE_TRANSLATE_API_KEY: z.string().optional(),
+  AZURE_TRANSLATOR_KEY: z.string().optional(),
+  AZURE_TRANSLATOR_REGION: z.string().optional(),
+  AZURE_TRANSLATOR_ENDPOINT: z.string().default('https://api.cognitive.microsofttranslator.com'),
 
   SEED_ADMIN_NAME: z.string().optional(),
   SEED_ADMIN_EMAIL: z.string().optional(),
@@ -92,7 +96,10 @@ export const env = {
   GEMINI_IMAGE_MODEL: nonEmpty(raw.GEMINI_IMAGE_MODEL) ?? 'gemini-nano-banana-2.1',
   GEMINI_TEXT_MODEL: nonEmpty(raw.GEMINI_TEXT_MODEL) ?? 'gemini-3.8-flash',
 
-  GOOGLE_TRANSLATE_API_KEY: nonEmpty(raw.GOOGLE_TRANSLATE_API_KEY),
+  AZURE_TRANSLATOR_KEY: nonEmpty(raw.AZURE_TRANSLATOR_KEY),
+  AZURE_TRANSLATOR_REGION: nonEmpty(raw.AZURE_TRANSLATOR_REGION),
+  AZURE_TRANSLATOR_ENDPOINT:
+    nonEmpty(raw.AZURE_TRANSLATOR_ENDPOINT) ?? 'https://api.cognitive.microsofttranslator.com',
 
   SEED_ADMIN_NAME: nonEmpty(raw.SEED_ADMIN_NAME),
   SEED_ADMIN_EMAIL: nonEmpty(raw.SEED_ADMIN_EMAIL),
@@ -119,7 +126,11 @@ export function getRuntimeConfig() {
   const geminiApiKey = nonEmpty(process.env.GEMINI_API_KEY);
   const geminiImageModel = nonEmpty(process.env.GEMINI_IMAGE_MODEL) ?? env.GEMINI_IMAGE_MODEL;
   const geminiTextModel = nonEmpty(process.env.GEMINI_TEXT_MODEL) ?? env.GEMINI_TEXT_MODEL;
-  const googleTranslateApiKey = nonEmpty(process.env.GOOGLE_TRANSLATE_API_KEY);
+  const azureTranslatorKey = nonEmpty(process.env.AZURE_TRANSLATOR_KEY);
+  const azureTranslatorRegion = nonEmpty(process.env.AZURE_TRANSLATOR_REGION);
+  const azureTranslatorEndpoint = (
+    nonEmpty(process.env.AZURE_TRANSLATOR_ENDPOINT) ?? env.AZURE_TRANSLATOR_ENDPOINT
+  ).replace(/\/+$/, '');
 
   const imagekitPublicKey = nonEmpty(process.env.IMAGEKIT_PUBLIC_KEY);
   const imagekitPrivateKey = nonEmpty(process.env.IMAGEKIT_PRIVATE_KEY);
@@ -135,7 +146,9 @@ export function getRuntimeConfig() {
     geminiApiKey,
     geminiImageModel,
     geminiTextModel,
-    googleTranslateApiKey,
+    azureTranslatorKey,
+    azureTranslatorRegion,
+    azureTranslatorEndpoint,
     imagekitPublicKey,
     imagekitPrivateKey,
     imagekitUrlEndpoint,
@@ -157,8 +170,8 @@ export function getIntegrationStatus() {
         configured: Boolean(cfg.geminiApiKey),
         model: cfg.geminiTextModel,
       },
-      googleTranslate: {
-        configured: Boolean(cfg.googleTranslateApiKey),
+      azureTranslator: {
+        configured: Boolean(cfg.azureTranslatorKey),
       },
       imagekit: {
         configured: cfg.imagekitConfigured,

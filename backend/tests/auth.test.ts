@@ -16,7 +16,7 @@ describe('Health & Authentication API', () => {
     expect(res.body.integrations).toMatchObject({
       geminiImage: { configured: false, model: expect.any(String) },
       geminiText: { configured: false, model: expect.any(String) },
-      googleTranslate: { configured: false },
+      azureTranslator: { configured: false },
       imagekit: { configured: false },
     });
   });

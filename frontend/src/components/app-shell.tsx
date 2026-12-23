@@ -92,7 +92,7 @@ function SidebarContent({
   const geminiReady = Boolean(
     health?.integrations.geminiImage.configured && health?.integrations.geminiText.configured
   );
-  const translateReady = Boolean(health?.integrations.googleTranslate.configured);
+  const translateReady = Boolean(health?.integrations.azureTranslator.configured);
   const storageLabel =
     health?.storageProvider === "imagekit" ? "ImageKit CDN" : "Local storage";
 

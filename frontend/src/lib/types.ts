@@ -118,7 +118,7 @@ export interface HealthResponse {
   integrations: {
     geminiImage: IntegrationStatus;
     geminiText: IntegrationStatus;
-    googleTranslate: { configured: boolean };
+    azureTranslator: { configured: boolean };
     imagekit: { configured: boolean };
   };
 }

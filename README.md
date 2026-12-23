@@ -13,7 +13,7 @@ A full-stack **Product Catalogue** web application built with **Next.js (App Rou
 3. **Product Management** — Grid & table views, KPI strip, debounced search, category/status filters, sorting, pagination, integer `priceCents` money handling (no floating-point errors), tags, owner/admin authorization, and offline SVG sample illustrations.
 4. **AI Product Image Enhancement & Generation (Gemini Image API)** — Upload JPEG/PNG/WebP (max 5 MB, magic-byte checked) or attach a safe HTTPS image URL, then enhance with presets (`studio_lighting`, `clean_white_bg`, `lifestyle_upgrade`, `sharp_ecommerce`) or generate a studio image from scratch via `@google/genai`. Includes an accessible keyboard-friendly **Before / After comparison slider**.
 5. **AI Product Description Generation (Gemini Text API)** — Generates structured product copy and suggested tags using `@google/genai` JSON schema output, with configurable tone, length, language, and key features.
-6. **Multi-Language Translation (Google Cloud Translation API v2)** — Translates product name and description and persists saved translations per product with language-switcher pills. **Strictly restricted to 5 languages:** English (`en`), Gujarati (`gu`), Hindi (`hi`), Spanish (`es`), and French (`fr`).
+6. **Multi-Language Translation (Microsoft Azure AI Translator v3.0)** — Translates product name and description and persists saved translations per product with language-switcher pills. **Strictly restricted to 5 languages:** English (`en`), Gujarati (`gu`), Hindi (`hi`), Spanish (`es`), and French (`fr`).
 7. **Clear Error Handling & Toast Feedback** — Unified `{ error: { code, message, severity, fieldErrors? } }` JSON error envelope across all API routes paired with bottom-left color-coded `sonner` toast notifications (**red** for errors, **amber** for warnings, **green** for success).
 
 ---
@@ -26,7 +26,7 @@ A full-stack **Product Catalogue** web application built with **Next.js (App Rou
 | **Backend** | Node.js (v20+), Express.js, TypeScript (`tsx`), `helmet`, `cors`, `express-rate-limit`, `cookie-parser`, `bcryptjs`, `jsonwebtoken`, `zod` |
 | **Database** | **MongoDB 8.0 + Mongoose** *(sole database — no Docker required)* |
 | **Storage** | `multer` (`memoryStorage`) + `backend/src/services/storage.service.ts` (`local` disk under `backend/uploads/` by default, drop-in `@imagekit/nodejs` CDN switch for production) |
-| **Third-Party APIs** | `@google/genai` (Gemini Image `gemini-nano-banana-2.1` + Gemini Text `gemini-3.8-flash`), Google Cloud Translation API v2 (Basic REST) |
+| **Third-Party APIs** | `@google/genai` (Gemini Image `gemini-nano-banana-2.1` + Gemini Text `gemini-3.8-flash`), Microsoft Azure AI Translator v3.0 (REST) |
 | **Testing** | `vitest`, `supertest`, `mongodb-memory-server` |
 
 ---
@@ -37,7 +37,9 @@ A full-stack **Product Catalogue** web application built with **Next.js (App Rou
 - **MongoDB 8.0** running locally (`mongod` on `127.0.0.1:27017`) **or** a MongoDB Atlas connection string
 - *(Optional)* API keys to exercise live third-party endpoints:
   - `GEMINI_API_KEY` — Google AI Studio key (covers both image and description APIs)
-  - `GOOGLE_TRANSLATE_API_KEY` — Google Cloud Translation API v2 key
+  - `AZURE_TRANSLATOR_KEY` — Microsoft Azure AI Translator key (Free F0: 2M chars/month)
+  - `AZURE_TRANSLATOR_REGION` — Azure Translator resource region (e.g. `centralindia`, `eastus`)
+  - `AZURE_TRANSLATOR_ENDPOINT` — *(optional)* defaults to `https://api.cognitive.microsofttranslator.com`
 
 > **No API keys yet?** The entire app (auth, user management, product CRUD, local image uploads, filters, and UI) works completely without them. Calling AI or translation endpoints without a key returns HTTP `503` with a clear amber warning toast naming the missing environment variable — no silent fake fallbacks.
 
@@ -79,7 +81,7 @@ Update `backend/.env`:
   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
   ```
 - `GEMINI_API_KEY` — *(optional)* enables image enhancement/generation and description generation
-- `GOOGLE_TRANSLATE_API_KEY` — *(optional)* enables live translation into `en`, `gu`, `hi`, `es`, `fr`
+- `AZURE_TRANSLATOR_KEY` & `AZURE_TRANSLATOR_REGION` — *(optional)* enables live translation into `en`, `gu`, `hi`, `es`, `fr`
 
 ### 3. Ensure MongoDB is running
 
@@ -168,7 +170,7 @@ All responses use unified JSON errors: `{ "error": { "code", "message", "severit
 | **Products** | `POST /api/products/upload-image` | Auth | Upload JPEG/PNG/WebP image via `storage.service.ts` |
 | **AI** | `POST /api/integrations/enhance-image` | Auth | Enhance uploaded/URL image or generate studio image via Gemini |
 | **AI** | `POST /api/integrations/generate-description` | Auth | Generate structured description & tags via Gemini |
-| **Translate** | `POST /api/integrations/translate` | Auth | Translate text via Google Cloud Translation v2 (`en`, `gu`, `hi`, `es`, `fr`) |
+| **Translate** | `POST /api/integrations/translate` | Auth | Translate text via Azure Translator v3.0 (`en`, `gu`, `hi`, `es`, `fr`) |
 
 ---
 
@@ -192,7 +194,7 @@ npm run build
 
 ## Short Implementation Note (What Was Built & Why)
 
-I built the catalogue app as two clean TypeScript services (`backend/` Express + Mongoose, `frontend/` Next.js App Router + Tailwind CSS + shadcn/ui) so reviewers can read, run, and verify each layer independently. Authentication uses `HttpOnly` JWT cookies with per-request active-user and `tokenVersion` checks to protect against XSS and stale sessions. Product prices are stored as integer `priceCents` to prevent floating-point errors, image uploads are isolated behind `storage.service.ts` (local disk for effortless setup, drop-in ImageKit CDN for production) with ownership provenance to block cross-user asset deletion, and all external integrations (Gemini Image, Gemini Text, Google Cloud Translation v2 restricted to `en/gu/hi/es/fr`) fail transparently with HTTP `503` warnings when keys are omitted instead of faking responses.
+I built the catalogue app as two clean TypeScript services (`backend/` Express + Mongoose, `frontend/` Next.js App Router + Tailwind CSS + shadcn/ui) so reviewers can read, run, and verify each layer independently. Authentication uses `HttpOnly` JWT cookies with per-request active-user and `tokenVersion` checks to protect against XSS and stale sessions. Product prices are stored as integer `priceCents` to prevent floating-point errors, image uploads are isolated behind `storage.service.ts` (local disk for effortless setup, drop-in ImageKit CDN for production) with ownership provenance to block cross-user asset deletion, and all external integrations (Gemini Image, Gemini Text, Microsoft Azure AI Translator v3.0 restricted to `en/gu/hi/es/fr`) fail transparently with HTTP `503` warnings when keys are omitted instead of faking responses.
 
 ---
 

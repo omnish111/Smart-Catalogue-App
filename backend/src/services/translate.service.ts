@@ -6,7 +6,6 @@ import {
 import { getRuntimeConfig } from '../config/env';
 import { AppError } from '../utils/appError';
 
-const TRANSLATE_ENDPOINT = 'https://translation.googleapis.com/language/translate/v2';
 const TRANSLATE_TIMEOUT_MS = 10000;
 
 export interface TranslateInput {
@@ -24,20 +23,24 @@ export interface TranslateResult {
   translatedText?: string;
   translatedName?: string;
   translatedDescription?: string;
-  provider: 'google-translate-v2';
+  provider: 'azure-translator-v3';
 }
 
-interface GoogleTranslateV2Response {
-  data?: {
-    translations?: Array<{
-      translatedText?: string;
-      detectedSourceLanguage?: string;
-    }>;
+interface AzureTranslateItem {
+  detectedLanguage?: {
+    language?: string;
+    score?: number;
   };
+  translations?: Array<{
+    text?: string;
+    to?: string;
+  }>;
+}
+
+interface AzureTranslateError {
   error?: {
     code?: number;
     message?: string;
-    status?: string;
   };
 }
 
@@ -59,9 +62,9 @@ export async function translateContent(input: TranslateInput): Promise<Translate
   }
 
   const cfg = getRuntimeConfig();
-  if (!cfg.googleTranslateApiKey) {
+  if (!cfg.azureTranslatorKey) {
     throw AppError.serviceUnavailable(
-      'Google Cloud Translation is not configured. Missing environment variable: GOOGLE_TRANSLATE_API_KEY.',
+      'Azure Translator is not configured. Missing environment variable: AZURE_TRANSLATOR_KEY.',
       'TRANSLATE_NOT_CONFIGURED',
     );
   }
@@ -75,76 +78,82 @@ export async function translateContent(input: TranslateInput): Promise<Translate
     throw AppError.badRequest('Provide at least one of text, name, or description to translate.');
   }
 
-  const requestBody: Record<string, unknown> = {
-    q: segments.map((s) => s.value),
-    target: input.targetLang,
-    format: 'text',
-  };
+  const params = new URLSearchParams({
+    'api-version': '3.0',
+    to: input.targetLang,
+  });
   if (input.sourceLang) {
-    requestBody.source = input.sourceLang;
+    params.set('from', input.sourceLang);
+  }
+
+  const endpointUrl = `${cfg.azureTranslatorEndpoint}/translate?${params.toString()}`;
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'Ocp-Apim-Subscription-Key': cfg.azureTranslatorKey,
+  };
+  if (cfg.azureTranslatorRegion) {
+    headers['Ocp-Apim-Subscription-Region'] = cfg.azureTranslatorRegion;
   }
 
   let response: Response;
   try {
-    response = await fetch(TRANSLATE_ENDPOINT, {
+    response = await fetch(endpointUrl, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': cfg.googleTranslateApiKey,
-      },
-      body: JSON.stringify(requestBody),
+      headers,
+      body: JSON.stringify(segments.map((s) => ({ Text: s.value }))),
       signal: AbortSignal.timeout(TRANSLATE_TIMEOUT_MS),
     });
   } catch (err) {
     if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
-      throw AppError.gatewayTimeout('Google Translation request timed out. Please try again.');
+      throw AppError.gatewayTimeout('Azure Translator request timed out. Please try again.');
     }
-    throw AppError.badGateway('Unable to reach Google Translation service.', 'TRANSLATE_NETWORK_ERROR');
+    throw AppError.badGateway('Unable to reach Azure Translator service.', 'TRANSLATE_NETWORK_ERROR');
   }
 
-  let payload: GoogleTranslateV2Response | null = null;
+  let payload: unknown = null;
   try {
-    payload = (await response.json()) as GoogleTranslateV2Response;
+    payload = await response.json();
   } catch {
     payload = null;
   }
 
   if (!response.ok) {
+    const errCode = (payload as AzureTranslateError | null)?.error?.code;
     if (response.status === 429) {
       throw AppError.tooManyRequests(
-        'Google Translation rate limit reached. Please try again shortly.',
+        'Azure Translator rate limit reached. Please try again shortly.',
         'TRANSLATE_RATE_LIMITED',
       );
     }
-    if (response.status === 401 || response.status === 403) {
+    if (response.status === 401 || response.status === 403 || errCode === 401000 || errCode === 401001) {
       throw AppError.badGateway(
-        'Google Translation authentication failed. Verify GOOGLE_TRANSLATE_API_KEY configuration.',
+        'Azure Translator authentication failed. Verify AZURE_TRANSLATOR_KEY and AZURE_TRANSLATOR_REGION.',
         'TRANSLATE_AUTH_ERROR',
       );
     }
     throw AppError.badGateway(
-      'Google Translation service returned an error.',
+      'Azure Translator service returned an error.',
       'TRANSLATE_UPSTREAM_ERROR',
     );
   }
 
-  const translations = payload?.data?.translations;
-  if (!Array.isArray(translations) || translations.length !== segments.length) {
+  if (!Array.isArray(payload) || payload.length !== segments.length) {
     throw AppError.badGateway(
-      'Google Translation returned an unexpected response payload.',
+      'Azure Translator returned an unexpected response payload.',
       'TRANSLATE_INVALID_RESPONSE',
     );
   }
 
+  const items = payload as AzureTranslateItem[];
   const result: TranslateResult = {
-    sourceLang: input.sourceLang ?? translations[0]?.detectedSourceLanguage ?? 'en',
+    sourceLang: input.sourceLang ?? items[0]?.detectedLanguage?.language ?? 'en',
     targetLang: input.targetLang,
     languageName: LANGUAGE_NAME_MAP[input.targetLang],
-    provider: 'google-translate-v2',
+    provider: 'azure-translator-v3',
   };
 
   segments.forEach((segment, idx) => {
-    const translated = translations[idx]?.translatedText ?? '';
+    const translated = items[idx]?.translations?.[0]?.text ?? '';
     if (segment.key === 'text') result.translatedText = translated;
     if (segment.key === 'name') result.translatedName = translated;
     if (segment.key === 'description') result.translatedDescription = translated;

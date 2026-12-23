@@ -56,7 +56,7 @@ export function TranslateTab({
     translatedDescription: string;
   } | null>(null);
 
-  const translateConfigured = health?.integrations.googleTranslate.configured ?? true;
+  const translateConfigured = health?.integrations.azureTranslator.configured ?? true;
 
   const handleTranslate = async () => {
     setInlineError(null);
@@ -180,10 +180,14 @@ export function TranslateTab({
   return (
     <div className="space-y-5">
       {!translateConfigured ? (
-        <Alert variant="warning" title="Google Cloud Translation not configured">
+        <Alert variant="warning" title="Azure Translator not configured">
           Add{" "}
           <code className="rounded bg-amber-200/60 px-1 py-0.5 text-xs dark:bg-amber-900/60">
-            GOOGLE_TRANSLATE_API_KEY
+            AZURE_TRANSLATOR_KEY
+          </code>{" "}
+          and{" "}
+          <code className="rounded bg-amber-200/60 px-1 py-0.5 text-xs dark:bg-amber-900/60">
+            AZURE_TRANSLATOR_REGION
           </code>{" "}
           on the backend to translate product content.
         </Alert>

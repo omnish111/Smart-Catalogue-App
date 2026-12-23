@@ -22,13 +22,13 @@ This document explains **what was built and why** for the Product Catalogue App.
 2. **Product Description Generation — Gemini Text API (`@google/genai`)**
    - Default model: `gemini-3.8-flash` (override via `GEMINI_TEXT_MODEL`).
    - Uses `responseMimeType: "application/json"` with `responseJsonSchema` and post-response Zod validation to return `{ description, suggestedTags }`.
-3. **Product Text Translation — Google Cloud Translation API v2 (Basic)**
-   - Calls `POST https://translation.googleapis.com/language/translate/v2` via native Node `fetch`.
+3. **Product Text Translation — Microsoft Azure AI Translator Text API v3.0**
+   - Calls `POST {AZURE_TRANSLATOR_ENDPOINT}/translate?api-version=3.0&to={lang}` (default global endpoint `https://api.cognitive.microsofttranslator.com`) via native Node `fetch` with `Ocp-Apim-Subscription-Key` and optional `Ocp-Apim-Subscription-Region` headers.
    - Strictly restricted to **English (`en`)**, **Gujarati (`gu`)**, **Hindi (`hi`)**, **Spanish (`es`)**, and **French (`fr`)** on both backend (Zod enum) and frontend.
 
 ## 3. Key Engineering Decisions
 
-- **No silent fake fallbacks:** Missing API keys (`GEMINI_API_KEY`, `GOOGLE_TRANSLATE_API_KEY`) or missing ImageKit credentials when `STORAGE_PROVIDER=imagekit` return HTTP `503` with `severity: "warning"` naming the required env var.
+- **No silent fake fallbacks:** Missing API keys (`GEMINI_API_KEY`, `AZURE_TRANSLATOR_KEY`) or missing ImageKit credentials when `STORAGE_PROVIDER=imagekit` return HTTP `503` with `severity: "warning"` naming the required env var.
 - **Unified error envelope:** Every backend error returns `{ error: { code, message, severity, fieldErrors? } }` with brief, professional messages and no leaked stack traces or secrets. Unknown `/api/*` paths return JSON `404`.
 - **Integer money (`priceCents`):** Prices are stored as non-negative integer cents in MongoDB to prevent floating-point rounding bugs; formatted cleanly on the client.
 - **Strict auth & ownership guards:**
