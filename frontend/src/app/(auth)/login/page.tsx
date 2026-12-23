@@ -16,7 +16,6 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,7 +25,6 @@ export default function LoginPage() {
   const { user, isLoading: authLoading, login } = useAuth();
   const router = useRouter();
   const [showPassword, setShowPassword] = React.useState(false);
-  const [submitError, setSubmitError] = React.useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   const form = useForm<LoginFormValues>({
@@ -41,14 +39,12 @@ export default function LoginPage() {
   }, [authLoading, user, router]);
 
   const onSubmit = async (values: LoginFormValues) => {
-    setSubmitError(null);
     setIsSubmitting(true);
     try {
       await login(values.email, values.password);
       router.replace("/products");
-    } catch (err: unknown) {
-      const apiErr = err as { message?: string };
-      setSubmitError(apiErr?.message || "Invalid email or password.");
+    } catch {
+      // Notification shown in bottom-left toast by api.ts
     } finally {
       setIsSubmitting(false);
     }
@@ -87,7 +83,7 @@ export default function LoginPage() {
             <ul className="space-y-3 pt-2 text-xs text-slate-300">
               <li className="flex items-center gap-2.5">
                 <Wand2 className="h-4 w-4 shrink-0 text-teal-400" aria-hidden="true" />
-                <span>AI image enhancement</span>
+                <span>AI image generation & enhancement</span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Sparkles className="h-4 w-4 shrink-0 text-indigo-400" aria-hidden="true" />
@@ -113,8 +109,6 @@ export default function LoginPage() {
                 Enter your workspace credentials to continue.
               </p>
             </div>
-
-            {submitError ? <Alert variant="error">{submitError}</Alert> : null}
 
             <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-4">
               <div className="space-y-1.5">

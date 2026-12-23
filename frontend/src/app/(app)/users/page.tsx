@@ -18,7 +18,6 @@ import {
 } from "lucide-react";
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 import { useAuth } from "@/components/providers/auth-provider";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -64,7 +63,6 @@ function CreateUserDialog({
   onOpenChange: (open: boolean) => void;
   onCreated: () => Promise<void>;
 }) {
-  const [submitError, setSubmitError] = React.useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   const form = useForm<UserCreateFormValues>({
@@ -82,7 +80,6 @@ function CreateUserDialog({
   const watchedIsActive = useWatch({ control: form.control, name: "isActive" }) ?? true;
 
   const onSubmit = async (values: UserCreateFormValues) => {
-    setSubmitError(null);
     setIsSubmitting(true);
     try {
       await usersApi.create(values);
@@ -91,9 +88,8 @@ function CreateUserDialog({
       });
       onOpenChange(false);
       await onCreated();
-    } catch (err: unknown) {
-      const apiErr = err as { message?: string };
-      setSubmitError(apiErr?.message || "Failed to create user.");
+    } catch {
+      // Notification shown in bottom-left toast by api.ts
     } finally {
       setIsSubmitting(false);
     }
@@ -110,8 +106,6 @@ function CreateUserDialog({
             Create a new team account with standard member or administrator privileges.
           </DialogDescription>
         </DialogHeader>
-
-        {submitError ? <Alert variant="error">{submitError}</Alert> : null}
 
         <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-4">
           <div className="space-y-1.5">
@@ -216,10 +210,6 @@ function EditUserDialog({
   onOpenChange: (open: boolean) => void;
   onUpdated: () => Promise<void>;
 }) {
-  const [submitError, setSubmitError] = React.useState<{
-    severity: "error" | "warning";
-    message: string;
-  } | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   const form = useForm<UserEditFormValues>({
@@ -238,7 +228,6 @@ function EditUserDialog({
 
   const onSubmit = async (values: UserEditFormValues) => {
     if (!user) return;
-    setSubmitError(null);
     setIsSubmitting(true);
     try {
       await usersApi.update(getEntityId(user), {
@@ -253,12 +242,8 @@ function EditUserDialog({
       });
       onOpenChange(false);
       await onUpdated();
-    } catch (err: unknown) {
-      const apiErr = err as { message?: string; severity?: string };
-      setSubmitError({
-        severity: apiErr?.severity === "warning" ? "warning" : "error",
-        message: apiErr?.message || "Could not update user.",
-      });
+    } catch {
+      // Notification shown in bottom-left toast by api.ts
     } finally {
       setIsSubmitting(false);
     }
@@ -272,19 +257,11 @@ function EditUserDialog({
         <DialogHeader>
           <DialogTitle>Edit user</DialogTitle>
           <DialogDescription>
-            Update account profile, role, status, or reset password.
+            {isSelf
+              ? "Self-demotion and self-deactivation are blocked by server policy."
+              : "Update account profile, role, status, or reset password."}
           </DialogDescription>
         </DialogHeader>
-
-        {isSelf ? (
-          <Alert variant="warning">
-            You are editing your own account. Self-demotion and self-deactivation are blocked by server policy.
-          </Alert>
-        ) : null}
-
-        {submitError ? (
-          <Alert variant={submitError.severity}>{submitError.message}</Alert>
-        ) : null}
 
         <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-4">
           <div className="space-y-1.5">
@@ -485,14 +462,11 @@ export default function UsersPage() {
         <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">
           User management
         </h1>
-        <Alert variant="warning" title="Administrator access required">
-          <div className="flex items-center gap-2">
-            <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>
-              Your account role does not have permission to view or manage workspace users.
-            </span>
-          </div>
-        </Alert>
+        <EmptyState
+          icon={ShieldAlert}
+          title="Administrator access required"
+          description="Your account role does not have permission to view or manage workspace users."
+        />
       </div>
     );
   }
@@ -572,16 +546,13 @@ export default function UsersPage() {
         </CardContent>
       </Card>
 
-      {error ? (
-        <Alert variant="error" title="Could not load users">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <span>{error}</span>
-            <Button variant="outline" size="sm" onClick={() => void reloadUsers()}>
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              Retry
-            </Button>
-          </div>
-        </Alert>
+      {error && !isLoading ? (
+        <div className="flex justify-center py-4">
+          <Button variant="outline" size="sm" onClick={() => void reloadUsers()}>
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            Retry loading users
+          </Button>
+        </div>
       ) : null}
 
       {isLoading ? (

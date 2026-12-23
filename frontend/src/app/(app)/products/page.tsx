@@ -23,7 +23,6 @@ import {
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 import { ProductCard } from "@/components/product-card";
 import { useAuth } from "@/components/providers/auth-provider";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -398,17 +397,14 @@ export default function ProductsPage() {
         </CardContent>
       </Card>
 
-      {/* Error State */}
-      {error ? (
-        <Alert variant="error" title="Could not load catalogue">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <span>{error}</span>
-            <Button variant="outline" size="sm" onClick={reloadProducts}>
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              Retry
-            </Button>
-          </div>
-        </Alert>
+      {/* Retry action if catalogue load failed (error shown via bottom-left toast) */}
+      {error && !isLoading ? (
+        <div className="flex justify-center py-4">
+          <Button variant="outline" size="sm" onClick={reloadProducts}>
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            Retry loading catalogue
+          </Button>
+        </div>
       ) : null}
 
       {/* Loading State */}

@@ -2,8 +2,6 @@
 
 import * as React from "react";
 import { Check, Loader2, Plus, RefreshCw, Sparkles, Tag } from "lucide-react";
-import { useHealth } from "@/components/providers/health-provider";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -37,30 +35,22 @@ export function AiCopyTab({
   onApplyDescription,
   onAddTag,
 }: AiCopyTabProps) {
-  const { health } = useHealth();
   const [tone, setTone] = React.useState<CopyTone>("professional");
   const [length, setLength] = React.useState<CopyLength>("medium");
   const [language, setLanguage] = React.useState<TranslationLanguageCode>("en");
   const [keyFeatures, setKeyFeatures] = React.useState("");
   const [isGenerating, setIsGenerating] = React.useState(false);
-  const [inlineError, setInlineError] = React.useState<{
-    severity: "error" | "warning";
-    message: string;
-  } | null>(null);
   const [result, setResult] = React.useState<{
     description: string;
     suggestedTags: string[];
     model: string;
   } | null>(null);
 
-  const geminiTextConfigured = health?.integrations.geminiText.configured ?? true;
-
   const handleGenerate = async () => {
-    setInlineError(null);
     if (!productName.trim()) {
-      const msg = "Enter a product name in the form before generating copy.";
-      setInlineError({ severity: "warning", message: msg });
-      notify.warning("Product name required", { description: msg });
+      notify.warning("Product name required", {
+        description: "Enter a product name in the form before generating copy.",
+      });
       return;
     }
 
@@ -82,15 +72,8 @@ export function AiCopyTab({
       notify.success("Description generated", {
         description: "Review the preview and apply or append it to your product.",
       });
-    } catch (err: unknown) {
-      const apiErr = err as { message?: string; severity?: string; status?: number };
-      setInlineError({
-        severity:
-          apiErr?.severity === "warning" || apiErr?.status === 503 || apiErr?.status === 429
-            ? "warning"
-            : "error",
-        message: apiErr?.message || "Failed to generate description.",
-      });
+    } catch {
+      // Notification shown in bottom-left toast by api.ts
     } finally {
       setIsGenerating(false);
     }
@@ -100,20 +83,6 @@ export function AiCopyTab({
 
   return (
     <div className="space-y-5">
-      {!geminiTextConfigured ? (
-        <Alert variant="warning" title="Gemini Text API not configured">
-          Add{" "}
-          <code className="rounded bg-amber-200/60 px-1 py-0.5 text-xs dark:bg-amber-900/60">
-            GEMINI_API_KEY
-          </code>{" "}
-          on the backend to generate product copy with AI.
-        </Alert>
-      ) : null}
-
-      {inlineError ? (
-        <Alert variant={inlineError.severity}>{inlineError.message}</Alert>
-      ) : null}
-
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <Label htmlFor="copy-tone">Tone</Label>

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, RefreshCw } from "lucide-react";
 import { ProductEditor } from "@/components/product-editor";
-import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { productsApi } from "@/lib/api";
@@ -74,15 +73,12 @@ export default function EditProductPage() {
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Back to catalogue
         </Link>
-        <Alert variant="error" title="Could not load product">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <span>{error || "Product not found."}</span>
-            <Button variant="outline" size="sm" onClick={retryLoad}>
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              Retry
-            </Button>
-          </div>
-        </Alert>
+        <div className="flex justify-start py-2">
+          <Button variant="outline" size="sm" onClick={retryLoad}>
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            Retry
+          </Button>
+        </div>
       </div>
     );
   }

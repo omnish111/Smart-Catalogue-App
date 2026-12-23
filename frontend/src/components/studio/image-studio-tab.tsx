@@ -11,8 +11,6 @@ import {
   Wand2,
 } from "lucide-react";
 import { BeforeAfterSlider } from "@/components/before-after-slider";
-import { useHealth } from "@/components/providers/health-provider";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,7 +46,6 @@ export function ImageStudioTab({
   category,
   onImageChange,
 }: ImageStudioTabProps) {
-  const { health } = useHealth();
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
 
   const [mode, setMode] = React.useState<"enhance" | "generate">("enhance");
@@ -62,10 +59,6 @@ export function ImageStudioTab({
 
   const [isUploading, setIsUploading] = React.useState(false);
   const [isProcessing, setIsProcessing] = React.useState(false);
-  const [inlineError, setInlineError] = React.useState<{
-    severity: "error" | "warning";
-    message: string;
-  } | null>(null);
 
   // Staged AI result waiting for Apply or Discard
   const [pendingResult, setPendingResult] = React.useState<{
@@ -79,24 +72,21 @@ export function ImageStudioTab({
     isGenerated: boolean;
   } | null>(null);
 
-  const geminiImageConfigured = health?.integrations.geminiImage.configured ?? true;
-
   const handleFileSelected = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setInlineError(null);
 
     if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
-      const msg = "Only JPEG, PNG, or WebP images are supported.";
-      setInlineError({ severity: "error", message: msg });
-      notify.error("Unsupported file format", { description: msg });
+      notify.error("Unsupported file format", {
+        description: "Only JPEG, PNG, or WebP images are supported.",
+      });
       return;
     }
 
     if (file.size > 5 * 1024 * 1024) {
-      const msg = "Image must be 5 MB or smaller.";
-      setInlineError({ severity: "error", message: msg });
-      notify.error("File too large", { description: msg });
+      notify.error("File too large", {
+        description: "Image must be 5 MB or smaller.",
+      });
       return;
     }
 
@@ -124,10 +114,8 @@ export function ImageStudioTab({
       notify.success("Image uploaded", {
         description: `Stored via ${uploaded.storageProvider === "imagekit" ? "ImageKit CDN" : "local storage"}.`,
       });
-    } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : "Failed to upload product image.";
-      setInlineError({ severity: "error", message: msg });
+    } catch {
+      // Notification shown in bottom-left toast by api.ts
     } finally {
       setIsUploading(false);
     }
@@ -137,12 +125,9 @@ export function ImageStudioTab({
     const trimmed = urlInput.trim();
     if (!trimmed) return;
     if (!/^https?:\/\//i.test(trimmed)) {
-      const msg = "Enter a valid http:// or https:// image URL.";
-      setInlineError({ severity: "error", message: msg });
-      notify.error(msg);
+      notify.error("Enter a valid http:// or https:// image URL.");
       return;
     }
-    setInlineError(null);
     setSelectedFile(null);
     setUploadedFileImageUrl(null);
     setPendingResult(null);
@@ -161,7 +146,6 @@ export function ImageStudioTab({
   };
 
   const handleEnhance = async () => {
-    setInlineError(null);
     const sourceUrl =
       urlInput.trim() ||
       currentImage.originalImageUrl ||
@@ -170,17 +154,17 @@ export function ImageStudioTab({
 
     // Warn cleanly if attempting to enhance a local SVG sample illustration
     if (!selectedFile && isSvgSampleUrl(sourceUrl)) {
-      const msg =
-        "SVG sample illustrations cannot be enhanced. Upload a JPEG, PNG, or WebP photo or switch to Generate from prompt.";
-      setInlineError({ severity: "warning", message: msg });
-      notify.warning("Raster photo required", { description: msg });
+      notify.warning("Raster photo required", {
+        description:
+          "SVG sample illustrations cannot be enhanced. Upload a JPEG, PNG, or WebP photo or switch to Generate from prompt.",
+      });
       return;
     }
 
     if (!selectedFile && !sourceUrl) {
-      const msg = "Upload an image or paste an image URL first.";
-      setInlineError({ severity: "warning", message: msg });
-      notify.warning("Source image required", { description: msg });
+      notify.warning("Source image required", {
+        description: "Upload an image or paste an image URL first.",
+      });
       return;
     }
 
@@ -226,22 +210,14 @@ export function ImageStudioTab({
       notify.success("Image enhanced", {
         description: "Review the Before / After slider, then apply to your product.",
       });
-    } catch (err: unknown) {
-      const apiErr = err as { message?: string; severity?: string; status?: number };
-      setInlineError({
-        severity:
-          apiErr?.severity === "warning" || apiErr?.status === 503 || apiErr?.status === 429
-            ? "warning"
-            : "error",
-        message: apiErr?.message || "Image enhancement failed.",
-      });
+    } catch {
+      // Notification shown in bottom-left toast by api.ts
     } finally {
       setIsProcessing(false);
     }
   };
 
   const handleGenerate = async () => {
-    setInlineError(null);
     const finalPrompt =
       prompt.trim() ||
       (productName.trim()
@@ -249,9 +225,9 @@ export function ImageStudioTab({
         : "");
 
     if (!finalPrompt) {
-      const msg = "Enter a prompt or a product name to generate a studio image.";
-      setInlineError({ severity: "warning", message: msg });
-      notify.warning("Prompt required", { description: msg });
+      notify.warning("Prompt required", {
+        description: "Enter a prompt or a product name to generate a studio image.",
+      });
       return;
     }
 
@@ -278,15 +254,8 @@ export function ImageStudioTab({
       notify.success("Studio image generated", {
         description: "Apply the generated photo to attach it to this product.",
       });
-    } catch (err: unknown) {
-      const apiErr = err as { message?: string; severity?: string; status?: number };
-      setInlineError({
-        severity:
-          apiErr?.severity === "warning" || apiErr?.status === 503 || apiErr?.status === 429
-            ? "warning"
-            : "error",
-        message: apiErr?.message || "Image generation failed.",
-      });
+    } catch {
+      // Notification shown in bottom-left toast by api.ts
     } finally {
       setIsProcessing(false);
     }
@@ -368,20 +337,6 @@ export function ImageStudioTab({
 
   return (
     <div className="space-y-5">
-      {!geminiImageConfigured ? (
-        <Alert variant="warning" title="Gemini Image API not configured">
-          Direct file uploads and URLs still work normally. Add{" "}
-          <code className="rounded bg-amber-200/60 px-1 py-0.5 text-xs dark:bg-amber-900/60">
-            GEMINI_API_KEY
-          </code>{" "}
-          on the backend to enable AI enhancement and generation.
-        </Alert>
-      ) : null}
-
-      {inlineError ? (
-        <Alert variant={inlineError.severity}>{inlineError.message}</Alert>
-      ) : null}
-
       {/* Preview Canvas */}
       <div className="space-y-3">
         {showSlider && activeBefore && activeAfter ? (

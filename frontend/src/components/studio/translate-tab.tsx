@@ -2,8 +2,6 @@
 
 import * as React from "react";
 import { Check, Globe, Languages, Loader2, Trash2 } from "lucide-react";
-import { useHealth } from "@/components/providers/health-provider";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -36,7 +34,6 @@ export function TranslateTab({
   translations,
   onTranslationsUpdated,
 }: TranslateTabProps) {
-  const { health } = useHealth();
   const [targetLang, setTargetLang] = React.useState<TranslationLanguageCode>("gu");
   const [includeName, setIncludeName] = React.useState(true);
   const [isTranslating, setIsTranslating] = React.useState(false);
@@ -44,10 +41,6 @@ export function TranslateTab({
   const [deletingLang, setDeletingLang] = React.useState<TranslationLanguageCode | null>(
     null
   );
-  const [inlineError, setInlineError] = React.useState<{
-    severity: "error" | "warning";
-    message: string;
-  } | null>(null);
 
   const [preview, setPreview] = React.useState<{
     targetLang: TranslationLanguageCode;
@@ -56,14 +49,11 @@ export function TranslateTab({
     translatedDescription: string;
   } | null>(null);
 
-  const translateConfigured = health?.integrations.azureTranslator.configured ?? true;
-
   const handleTranslate = async () => {
-    setInlineError(null);
     if (!description.trim()) {
-      const msg = "Add a product description before translating.";
-      setInlineError({ severity: "warning", message: msg });
-      notify.warning("Description required", { description: msg });
+      notify.warning("Description required", {
+        description: "Add a product description before translating.",
+      });
       return;
     }
 
@@ -89,15 +79,8 @@ export function TranslateTab({
         translatedDescription,
       });
       notify.success(`Translated to ${res.languageName}`);
-    } catch (err: unknown) {
-      const apiErr = err as { message?: string; severity?: string; status?: number };
-      setInlineError({
-        severity:
-          apiErr?.severity === "warning" || apiErr?.status === 503 || apiErr?.status === 429
-            ? "warning"
-            : "error",
-        message: apiErr?.message || "Translation failed.",
-      });
+    } catch {
+      // Notification shown in bottom-left toast by api.ts
     } finally {
       setIsTranslating(false);
     }
@@ -105,7 +88,6 @@ export function TranslateTab({
 
   const handleSaveTranslation = async () => {
     if (!preview) return;
-    setInlineError(null);
 
     if (!productId) {
       // Queue on new product creation form
@@ -138,12 +120,8 @@ export function TranslateTab({
       notify.success("Translation saved", {
         description: `${preview.languageName} version is now live on this product.`,
       });
-    } catch (err: unknown) {
-      const apiErr = err as { message?: string; severity?: string; status?: number };
-      setInlineError({
-        severity: apiErr?.severity === "warning" ? "warning" : "error",
-        message: apiErr?.message || "Could not save translation.",
-      });
+    } catch {
+      // Notification shown in bottom-left toast by api.ts
     } finally {
       setIsSaving(false);
     }
@@ -161,12 +139,8 @@ export function TranslateTab({
       const res = await productsApi.deleteTranslation(productId, lang);
       onTranslationsUpdated(res.product.translations, res.product);
       notify.success(`Deleted ${getLanguageNativeLabel(lang)} translation`);
-    } catch (err: unknown) {
-      const apiErr = err as { message?: string };
-      setInlineError({
-        severity: "error",
-        message: apiErr?.message || "Could not delete translation.",
-      });
+    } catch {
+      // Notification shown in bottom-left toast by api.ts
     } finally {
       setDeletingLang(null);
     }
@@ -179,24 +153,6 @@ export function TranslateTab({
 
   return (
     <div className="space-y-5">
-      {!translateConfigured ? (
-        <Alert variant="warning" title="Azure Translator not configured">
-          Add{" "}
-          <code className="rounded bg-amber-200/60 px-1 py-0.5 text-xs dark:bg-amber-900/60">
-            AZURE_TRANSLATOR_KEY
-          </code>{" "}
-          and{" "}
-          <code className="rounded bg-amber-200/60 px-1 py-0.5 text-xs dark:bg-amber-900/60">
-            AZURE_TRANSLATOR_REGION
-          </code>{" "}
-          on the backend to translate product content.
-        </Alert>
-      ) : null}
-
-      {inlineError ? (
-        <Alert variant={inlineError.severity}>{inlineError.message}</Alert>
-      ) : null}
-
       <div className="space-y-1.5">
         <Label htmlFor="translate-lang">Target language</Label>
         <Select

@@ -20,7 +20,6 @@ import {
 import { BeforeAfterSlider } from "@/components/before-after-slider";
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
 import { useAuth } from "@/components/providers/auth-provider";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -145,15 +144,12 @@ export default function ProductDetailPage() {
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Back to catalogue
         </Link>
-        <Alert variant="error" title="Unable to load product">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <span>{error || "This product may have been removed."}</span>
-            <Button variant="outline" size="sm" onClick={retryFetch}>
-              <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-              Retry
-            </Button>
-          </div>
-        </Alert>
+        <div className="flex justify-start py-2">
+          <Button variant="outline" size="sm" onClick={retryFetch}>
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            Retry
+          </Button>
+        </div>
       </div>
     );
   }

@@ -16,7 +16,6 @@ import {
 import { AiCopyTab } from "@/components/studio/ai-copy-tab";
 import { ImageStudioTab } from "@/components/studio/image-studio-tab";
 import { TranslateTab } from "@/components/studio/translate-tab";
-import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -97,7 +96,6 @@ export function ProductEditor({ mode, initialProduct }: ProductEditorProps) {
   const [translations, setTranslations] = React.useState<ProductTranslation[]>(
     initialProduct?.translations ?? []
   );
-  const [submitError, setSubmitError] = React.useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   const form = useForm<ProductFormValues>({
@@ -147,7 +145,6 @@ export function ProductEditor({ mode, initialProduct }: ProductEditorProps) {
   };
 
   const onSubmit = async (values: ProductFormValues) => {
-    setSubmitError(null);
     const priceCents = parsePriceToCents(values.price);
     if (priceCents === null) {
       form.setError("price", {
@@ -217,8 +214,7 @@ export function ProductEditor({ mode, initialProduct }: ProductEditorProps) {
         router.push(`/products/${productId}`);
       }
     } catch (err: unknown) {
-      const apiErr = err as { message?: string; fieldErrors?: Record<string, string | string[]> };
-      setSubmitError(apiErr?.message || "Failed to save product.");
+      const apiErr = err as { fieldErrors?: Record<string, string | string[]> };
       if (apiErr?.fieldErrors) {
         for (const [key, val] of Object.entries(apiErr.fieldErrors)) {
           const msg = Array.isArray(val) ? val[0] : val;
@@ -272,8 +268,6 @@ export function ProductEditor({ mode, initialProduct }: ProductEditorProps) {
           </Button>
         </div>
       </div>
-
-      {submitError ? <Alert variant="error">{submitError}</Alert> : null}
 
       {/* Split Layout */}
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">

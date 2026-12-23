@@ -14,7 +14,6 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -24,7 +23,6 @@ export default function RegisterPage() {
   const { user, isLoading: authLoading, register: registerAccount } = useAuth();
   const router = useRouter();
   const [showPassword, setShowPassword] = React.useState(false);
-  const [submitError, setSubmitError] = React.useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   const form = useForm<RegisterFormValues>({
@@ -39,14 +37,12 @@ export default function RegisterPage() {
   }, [authLoading, user, router]);
 
   const onSubmit = async (values: RegisterFormValues) => {
-    setSubmitError(null);
     setIsSubmitting(true);
     try {
       await registerAccount(values.name, values.email, values.password);
       router.replace("/products");
-    } catch (err: unknown) {
-      const apiErr = err as { message?: string };
-      setSubmitError(apiErr?.message || "Could not create account.");
+    } catch {
+      // Notification shown in bottom-left toast by api.ts
     } finally {
       setIsSubmitting(false);
     }
@@ -103,8 +99,6 @@ export default function RegisterPage() {
                 Start managing your product catalogue in seconds.
               </p>
             </div>
-
-            {submitError ? <Alert variant="error">{submitError}</Alert> : null}
 
             <form onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-4">
               <div className="space-y-1.5">

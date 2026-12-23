@@ -13,7 +13,6 @@ import {
   User as UserIcon,
 } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
-import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -38,10 +37,8 @@ import { formatDate, getInitials } from "@/lib/utils";
 export default function ProfilePage() {
   const { user, setUser } = useAuth();
 
-  const [profileError, setProfileError] = React.useState<string | null>(null);
   const [profileSaving, setProfileSaving] = React.useState(false);
 
-  const [passwordError, setPasswordError] = React.useState<string | null>(null);
   const [passwordSaving, setPasswordSaving] = React.useState(false);
   const [showCurrent, setShowCurrent] = React.useState(false);
   const [showNew, setShowNew] = React.useState(false);
@@ -70,7 +67,6 @@ export default function ProfilePage() {
   }, [user, profileForm]);
 
   const handleProfileSubmit = async (values: ProfileFormValues) => {
-    setProfileError(null);
     setProfileSaving(true);
     try {
       const res = await authApi.updateProfile({
@@ -81,16 +77,14 @@ export default function ProfilePage() {
       notify.success("Profile updated", {
         description: "Your account details have been saved.",
       });
-    } catch (err: unknown) {
-      const apiErr = err as { message?: string };
-      setProfileError(apiErr?.message || "Could not update profile.");
+    } catch {
+      // Notification shown in bottom-left toast by api.ts
     } finally {
       setProfileSaving(false);
     }
   };
 
   const handlePasswordSubmit = async (values: ChangePasswordFormValues) => {
-    setPasswordError(null);
     setPasswordSaving(true);
     try {
       await authApi.changePassword({
@@ -105,9 +99,8 @@ export default function ProfilePage() {
       notify.success("Password changed", {
         description: "Use your new password the next time you sign in.",
       });
-    } catch (err: unknown) {
-      const apiErr = err as { message?: string };
-      setPasswordError(apiErr?.message || "Could not change password.");
+    } catch {
+      // Notification shown in bottom-left toast by api.ts
     } finally {
       setPasswordSaving(false);
     }
@@ -168,12 +161,6 @@ export default function ProfilePage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {profileError ? (
-            <Alert variant="error" className="mb-4">
-              {profileError}
-            </Alert>
-          ) : null}
-
           <form
             onSubmit={profileForm.handleSubmit(handleProfileSubmit)}
             noValidate
@@ -234,12 +221,6 @@ export default function ProfilePage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {passwordError ? (
-            <Alert variant="error" className="mb-4">
-              {passwordError}
-            </Alert>
-          ) : null}
-
           <form
             onSubmit={passwordForm.handleSubmit(handlePasswordSubmit)}
             noValidate
