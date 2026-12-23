@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="Pour-over gooseneck kettle">
+  <defs>
+    <linearGradient id="bg-kt" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F1F5F9"/>
+      <stop offset="100%" stop-color="#E5E0D8"/>
+    </linearGradient>
+    <linearGradient id="body-kt" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="38%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#bg-kt)"/>
+  <ellipse cx="300" cy="494" rx="170" ry="20" fill="#64748B" opacity="0.25"/>
+  <rect x="176" y="458" width="248" height="28" rx="8" fill="#1E293B"/>
+  <circle cx="384" cy="472" r="5" fill="#2DD4BF"/>
+  <path d="M196 420C146 410 122 362 114 282C109 234 94 218 76 210" fill="none" stroke="#1E293B" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M196 420C146 410 122 362 114 282C109 234 94 218 76 210" fill="none" stroke="#475569" stroke-width="6" stroke-linecap="round" opacity="0.5"/>
+  <path d="M388 264H452C478 264 494 282 494 312V376C494 402 478 418 452 418H396" fill="none" stroke="#1E293B" stroke-width="22" stroke-linejoin="round"/>
+  <rect x="466" y="294" width="28" height="94" rx="12" fill="#B48A5A"/>
+  <path d="M208 214H392L414 446C415 454 408 460 400 460H200C192 460 185 454 186 446Z" fill="url(#body-kt)"/>
+  <ellipse cx="300" cy="214" rx="92" ry="16" fill="#475569"/>
+  <path d="M226 208C226 190 374 190 374 208Z" fill="#0F172A"/>
+  <rect x="282" y="160" width="36" height="32" rx="10" fill="#B48A5A"/>
+  <rect x="234" y="252" width="12" height="172" rx="6" fill="#64748B" opacity="0.35"/>
+</svg>

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="Wireless headphones">
+  <defs>
+    <linearGradient id="bg-hp" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F1F5F9"/>
+      <stop offset="100%" stop-color="#E2E8F0"/>
+    </linearGradient>
+    <linearGradient id="cup-hp" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#bg-hp)"/>
+  <ellipse cx="300" cy="492" rx="165" ry="22" fill="#94A3B8" opacity="0.28"/>
+  <path d="M168 308V260C168 168 227 110 300 110C373 110 432 168 432 260V308" fill="none" stroke="#1E293B" stroke-width="26" stroke-linecap="round"/>
+  <path d="M202 152C228 127 262 114 300 114C338 114 372 127 398 152" fill="none" stroke="#3730A3" stroke-width="10" stroke-linecap="round" opacity="0.85"/>
+  <rect x="155" y="294" width="26" height="58" rx="10" fill="#64748B"/>
+  <rect x="419" y="294" width="26" height="58" rx="10" fill="#64748B"/>
+  <rect x="148" y="318" width="70" height="148" rx="35" fill="url(#cup-hp)"/>
+  <rect x="196" y="330" width="32" height="124" rx="16" fill="#475569"/>
+  <rect x="166" y="352" width="12" height="80" rx="6" fill="#0F766E" opacity="0.85"/>
+  <rect x="382" y="318" width="70" height="148" rx="35" fill="url(#cup-hp)"/>
+  <rect x="372" y="330" width="32" height="124" rx="16" fill="#475569"/>
+  <rect x="422" y="352" width="12" height="80" rx="6" fill="#0F766E" opacity="0.85"/>
+  <circle cx="183" cy="340" r="3.5" fill="#94A3B8"/>
+  <circle cx="417" cy="340" r="3.5" fill="#94A3B8"/>
+</svg>

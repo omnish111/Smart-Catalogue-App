@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="Running sneakers">
+  <defs>
+    <linearGradient id="bg-sn" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#E2E8F0"/>
+    </linearGradient>
+    <linearGradient id="upper-sn" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1E293B"/>
+      <stop offset="100%" stop-color="#334155"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#bg-sn)"/>
+  <ellipse cx="304" cy="436" rx="224" ry="20" fill="#64748B" opacity="0.24"/>
+  <path d="M98 370C96 318 110 236 146 218C166 208 182 232 204 244C230 258 262 246 286 226L308 212C332 252 382 288 452 308C496 320 518 340 516 372Z" fill="url(#upper-sn)"/>
+  <path d="M138 354C198 318 274 300 356 326C392 338 434 344 476 346" fill="none" stroke="#0D9488" stroke-width="14" stroke-linecap="round"/>
+  <path d="M294 234L340 278" stroke="#E2E8F0" stroke-width="6" stroke-linecap="round"/>
+  <path d="M318 250L366 286" stroke="#E2E8F0" stroke-width="6" stroke-linecap="round"/>
+  <path d="M348 268L392 296" stroke="#E2E8F0" stroke-width="6" stroke-linecap="round"/>
+  <path d="M124 228L136 276" stroke="#6366F1" stroke-width="10" stroke-linecap="round"/>
+  <path d="M84 374C82 364 92 360 108 360H506C522 360 532 372 528 386C522 406 500 416 468 416H126C98 416 88 400 84 374Z" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="3"/>
+  <path d="M98 412C104 422 118 426 138 426H464C490 426 510 418 518 404L508 398C494 408 476 414 452 414H136C116 414 104 410 98 406Z" fill="#3730A3"/>
+  <rect x="148" y="378" width="64" height="14" rx="7" fill="#CCFBF1" stroke="#0F766E" stroke-width="2"/>
+</svg>
