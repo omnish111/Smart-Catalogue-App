@@ -16,7 +16,7 @@ export default function EditProductPage() {
   const searchParams = useSearchParams();
   const fromMine = searchParams.get("from") === "mine";
   const listHref = fromMine ? "/products?mine=true" : "/products";
-  const listLabel = fromMine ? "Back to my products" : "Back to catalogue";
+  const listLabel = fromMine ? "Back to my products" : "Back to products";
   const id = params?.id ?? "";
   const [product, setProduct] = React.useState<Product | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);

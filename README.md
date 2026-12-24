@@ -13,19 +13,19 @@ A full-stack **Smart Catalogue** web application built with **Next.js (App Route
    - Specific login error reasons (`USER_NOT_FOUND`, `INVALID_PASSWORD`, `ACCOUNT_INACTIVE`), sign-out confirmation dialog, light/dark mode toggle, and bottom-left toast notifications only.
 2. **User Management (Admin)**
    - Paginated user console with search, role (`admin`/`user`) and status (`active`/`inactive`) filters, create/edit/delete dialogs, and server guards preventing self-delete, self-demotion, self-deactivation, and removing the last active admin.
-3. **Product Catalogue & My Products**
+3. **Products & My Products**
    - Grid & table views with sequential product numbering (`#1`, `#2`, `#3`… across pages), KPI strip, debounced search, filters (`category`, `gender`, `status`, plus admin `ownerId` filter), sorting (**Newest first**, **Oldest first**, price low→high, price high→low, name A→Z), and pagination.
    - Dedicated **My products** view (`/products?mine=true`) that preserves navigation (`?from=mine`) through detail, edit, save, cancel, and delete actions.
    - Product details tailored for apparel/catalogue items: **Gender** (`Male` / `Female`), **Category** & **Material** dropdowns with custom entries, **INR (`₹`)** pricing stored as integer paise (`priceCents`), tags, and descriptions up to **1,000 characters**.
-   - **Statuses & visibility:** strictly `active` (**Active**), `non_active` (**Non active**), and `archived` (**Archive**). Regular users only see `active` products on the main Catalogue (non-owner direct fetches return `404`). Admins see all statuses, see every product's owner name & email, can filter by owner/status, and can manage any user's product.
+   - **Statuses & visibility:** strictly `active` (**Active**), `non_active` (**Non active**), and `archived` (**Archive**). Regular users only see `active` products in **Products** (non-owner direct fetches return `404`). Admins see all statuses, see every product's owner name & email, can filter by owner/status, and can manage any user's product.
    - Product Detail page keeps the header and image column fixed while only the right-side details panel scrolls, and includes a 1-click inline **Status** switcher for owners/admins.
 4. **AI Image Enhancement (Cloudflare Workers AI)**
    - Upload-only multi-image studio supporting up to **10 JPG/JPEG/PNG images per product** (max **10 MB** per image, magic-byte verified) with per-image delete, a single **Primary** image rule, and one-by-one enhancement.
    - Powered by **Cloudflare Workers AI** (`@cf/black-forest-labs/flux-2-klein-4b`) via REST API.
    - Optional enhancement preset (`studio_lighting`, `clean_white_bg`, `lifestyle_upgrade`, `sharp_ecommerce`, or **Select** for none) and optional art-direction prompt (**Enter** to enhance, **Shift+Enter** for a new line). When a preset is selected, it is strictly followed even without a prompt; when unset, no preset is injected.
    - Includes an accessible **Before / After comparison slider** inside the studio editor before applying an enhanced image (Product Detail shows the primary/selected image and gallery thumbnails).
-5. **AI Description Generation (Gemini Multimodal Text API)**
-   - **Create Description** studio tab generates English product descriptions (up to **1,000 characters**) and 3–5 suggested lowercase tags from the uploaded product image plus product details via `@google/genai` structured JSON output.
+5. **AI Description Generation (Gemini `gemini-3.1-flash-lite`)**
+   - **Create Description** studio tab generates English product descriptions (up to **1,000 characters**) and 3–5 suggested lowercase tags from the uploaded product image plus product details via `@google/genai` (`gemini-3.1-flash-lite`) structured JSON output.
    - Uses a clean, scannable layout (`Opening` → `Key Features` → `•` bullets → `Ideal For:`) rendered safely in React, while keeping phrasing flexible and original per product (`temperature: 0.9`, avoiding repetitive boilerplate).
    - Supports **Enter** to generate / **Shift+Enter** for a new line, switches dynamically between **Generate description** and **Regenerate description**, and requires clicking **Re-apply description** before replacing existing text.
 6. **Multi-Language Translation (Microsoft Azure AI Translator v3.0)**
@@ -46,7 +46,7 @@ A full-stack **Smart Catalogue** web application built with **Next.js (App Route
 | **Backend** | Node.js `v20+`, Express.js `4.21`, TypeScript (`tsx`), `helmet`, `cors`, `express-rate-limit`, `cookie-parser`, `bcryptjs`, `jsonwebtoken`, `zod` |
 | **Database** | **MongoDB 8.0 + Mongoose**
 | **Storage** | `multer` (`memoryStorage`) + `backend/src/services/storage.service.ts` (`local` disk under `backend/uploads/` by default; drop-in `@imagekit/nodejs` CDN switch for production) |
-| **Third-Party APIs** | **Cloudflare Workers AI** (`@cf/black-forest-labs/flux-2-klein-4b` for image enhancement), **Google Gemini API** (`@google/genai`, default `gemini-3.8-flash` for description generation), **Microsoft Azure AI Translator v3.0** (REST) |
+| **Third-Party APIs** | **Cloudflare Workers AI** (`@cf/black-forest-labs/flux-2-klein-4b` for image enhancement), **Google Gemini API** (`@google/genai`, `gemini-3.1-flash-lite` for description generation), **Microsoft Azure AI Translator v3.0** (REST) |
 | **Testing** | `vitest`, `supertest`, `mongodb-memory-server` |
 
 ---
@@ -57,7 +57,7 @@ A full-stack **Smart Catalogue** web application built with **Next.js (App Route
 - **MongoDB 8.0** running locally (`mongod` on `127.0.0.1:27017`) **or** a MongoDB Atlas connection string
 - *(Optional)* API keys to enable live third-party integrations:
   - `CLOUDFLARE_ACCOUNT_ID` & `CLOUDFLARE_API_TOKEN` — Cloudflare Workers AI (image enhancement; default model `@cf/black-forest-labs/flux-2-klein-4b`)
-  - `GEMINI_API_KEY` — Google AI Studio key (description generation; override model with `GEMINI_TEXT_MODEL`)
+  - `GEMINI_API_KEY` — Google AI Studio key (description generation; set `GEMINI_TEXT_MODEL=gemini-3.1-flash-lite`)
   - `AZURE_TRANSLATOR_KEY` & `AZURE_TRANSLATOR_REGION` — Microsoft Azure AI Translator v3.0 (Free F0: 2M chars/month; optional `AZURE_TRANSLATOR_ENDPOINT` defaults to `https://api.cognitive.microsofttranslator.com`)
 
 > **No API keys yet?** Authentication, user management, product CRUD, local image uploads, filters, and the UI work completely without them. Calling unconfigured AI/translation endpoints returns HTTP `503` with a warning toast instead of fake responses.
@@ -100,7 +100,7 @@ Update `backend/.env`:
   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
   ```
 - `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_IMAGE_MODEL` — *(optional)* enables image enhancement
-- `GEMINI_API_KEY`, `GEMINI_TEXT_MODEL` — *(optional)* enables description generation
+- `GEMINI_API_KEY`, `GEMINI_TEXT_MODEL=gemini-3.1-flash-lite` — *(optional)* enables description generation
 - `AZURE_TRANSLATOR_KEY`, `AZURE_TRANSLATOR_REGION` — *(optional)* enables translation (`en`, `gu`, `hi`, `es`, `fr`)
 
 ### 3. Ensure MongoDB is running
@@ -195,8 +195,8 @@ All errors use the unified JSON envelope: `{ "error": { "code", "message", "seve
 | **Products** | `POST /api/products/:id/translations` | Owner/Admin | Save/upsert translation (`en`, `gu`, `hi`, `es`, `fr`) |
 | **Products** | `DELETE /api/products/:id/translations/:lang` | Owner/Admin | Remove a saved translation |
 | **Products** | `POST /api/products/upload-image` | Auth | Upload JPG/JPEG/PNG image (max 10 MB) via `storage.service.ts` |
-| **AI** | `POST /api/integrations/enhance-image` | Auth | Upload-only image enhancement via Cloudflare Workers AI |
-| **AI** | `POST /api/integrations/generate-description` | Auth | Generate structured description & tags via Gemini |
+| **AI** | `POST /api/integrations/enhance-image` | Auth | Upload-only image enhancement via Cloudflare Workers AI (`@cf/black-forest-labs/flux-2-klein-4b`) |
+| **AI** | `POST /api/integrations/generate-description` | Auth | Generate structured description & tags via Gemini (`gemini-3.1-flash-lite`) |
 | **Translate** | `POST /api/integrations/translate` | Auth | Translate text via Azure Translator v3.0 (`en`, `gu`, `hi`, `es`, `fr`) |
 
 ---
@@ -221,7 +221,7 @@ npm run build
 
 ## Implementation Note (What Was Built & Why)
 
-Smart Catalogue is split into two clean TypeScript apps (`backend/` Express + Mongoose, `frontend/` Next.js App Router + Tailwind CSS + shadcn/ui) so each layer stays easy to run, test, and maintain. Authentication uses `HttpOnly` JWT cookies with per-request active-user and `tokenVersion` verification. Product prices are stored as integer paise (`priceCents`) to avoid floating-point errors, media uploads sit behind `storage.service.ts` (local disk by default, drop-in ImageKit CDN for production) with ownership provenance checks, and third-party services are cleanly decoupled: **Cloudflare Workers AI** (`@cf/black-forest-labs/flux-2-klein-4b`) for upload-only image enhancement, **Google Gemini** (`@google/genai`) for flexible image-aware product descriptions, and **Microsoft Azure AI Translator v3.0** for `en/gu/hi/es/fr` translation — all returning clear HTTP `503` warnings when unconfigured rather than fake fallbacks.
+Smart Catalogue is split into two clean TypeScript apps (`backend/` Express + Mongoose, `frontend/` Next.js App Router + Tailwind CSS + shadcn/ui) so each layer stays easy to run, test, and maintain. Authentication uses `HttpOnly` JWT cookies with per-request active-user and `tokenVersion` verification. Product prices are stored as integer paise (`priceCents`) to avoid floating-point errors, media uploads sit behind `storage.service.ts` (local disk by default, drop-in ImageKit CDN for production) with ownership provenance checks, and third-party services are cleanly decoupled: **Cloudflare Workers AI** (`@cf/black-forest-labs/flux-2-klein-4b`) for upload-only image enhancement, **Google Gemini** (`@google/genai`, `gemini-3.1-flash-lite`) for flexible image-aware product descriptions, and **Microsoft Azure AI Translator v3.0** for `en/gu/hi/es/fr` translation — all returning clear HTTP `503` warnings when unconfigured rather than fake fallbacks.
 
 ---
 

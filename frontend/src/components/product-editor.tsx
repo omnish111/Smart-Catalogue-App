@@ -94,7 +94,7 @@ export function ProductEditor({
   const router = useRouter();
   const qs = fromMine ? "?from=mine" : "";
   const listHref = fromMine ? "/products?mine=true" : "/products";
-  const listLabel = fromMine ? "Back to my products" : "Back to catalogue";
+  const listLabel = fromMine ? "Back to my products" : "Back to products";
   const productId = mode === "edit" ? getEntityId(initialProduct) : undefined;
 
   const [images, setImages] = React.useState<ProductImageItem[]>(() =>
@@ -313,7 +313,7 @@ export function ProductEditor({
         }
 
         notify.success("Product created", {
-          description: `"${res.product.name}" has been added to the catalogue.`,
+          description: `"${res.product.name}" has been added to your products.`,
         });
         router.push(`/products/${createdId}`);
       } else if (productId) {

@@ -62,7 +62,7 @@ export default function ProductDetailPage() {
   const searchParams = useSearchParams();
   const fromMine = searchParams.get("from") === "mine";
   const listHref = fromMine ? "/products?mine=true" : "/products";
-  const listLabel = fromMine ? "Back to my products" : "Back to catalogue";
+  const listLabel = fromMine ? "Back to my products" : "Back to products";
   const qs = fromMine ? "?from=mine" : "";
   const { user } = useAuth();
   const id = params?.id ?? "";
@@ -125,8 +125,8 @@ export default function ProductDetailPage() {
       notify.success("Status updated", {
         description:
           nextStatus === "active"
-            ? "Product is now visible in the main catalogue."
-            : `Product moved to ${formatProductStatus(nextStatus)} and hidden from the main catalogue.`,
+            ? "Product is now visible in Products."
+            : `Product moved to ${formatProductStatus(nextStatus)} and hidden from Products.`,
       });
     } catch {
       // handled by api.ts toast

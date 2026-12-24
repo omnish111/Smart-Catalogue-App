@@ -39,7 +39,7 @@ interface NavItem {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { href: "/products", label: "Catalogue", icon: Package },
+  { href: "/products", label: "Products", icon: Package },
   { href: "/products?mine=true", label: "My products", icon: ShoppingBag },
   { href: "/products/new", label: "New product", icon: PlusCircle },
   { href: "/users", label: "Users", icon: Users, adminOnly: true },
@@ -47,7 +47,7 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 function getPageTitle(pathname: string, isMine: boolean): string {
-  if (pathname === "/products") return isMine ? "My products" : "Catalogue";
+  if (pathname === "/products") return isMine ? "My products" : "Products";
   if (pathname === "/products/new") return "New product";
   if (pathname.startsWith("/products/") && pathname.endsWith("/edit")) {
     return "Edit product";
@@ -55,7 +55,7 @@ function getPageTitle(pathname: string, isMine: boolean): string {
   if (pathname.startsWith("/products/")) return "Product details";
   if (pathname.startsWith("/users")) return "User management";
   if (pathname.startsWith("/profile")) return "Profile";
-  return "Catalogue";
+  return "Products";
 }
 
 function SidebarContent({

@@ -283,12 +283,12 @@ function ProductsPageInner() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <h1 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            {isMine ? "My products" : "Product catalogue"}
+            {isMine ? "My products" : "Products"}
           </h1>
           <p className="text-sm text-muted-foreground">
             {isMine
               ? "View and manage only the products created by your account."
-              : "Manage SKUs, stock levels, AI-enhanced imagery, and localized descriptions."}
+              : "Manage SKUs, stock levels, AI-enhanced imagery, and descriptions."}
           </p>
         </div>
         <Button asChild size="default">
@@ -300,7 +300,7 @@ function ProductsPageInner() {
       </div>
 
       {/* KPI Strip */}
-      <section aria-label="Catalogue summary" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+      <section aria-label="Products summary" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {kpis.map((kpi) => {
           const Icon = kpi.icon;
           return (
@@ -434,7 +434,7 @@ function ProductsPageInner() {
             {/* Grid / Table View Toggle */}
             <div
               role="group"
-              aria-label="Catalogue layout"
+              aria-label="Products layout"
               className="inline-flex h-10 items-center rounded-lg border border-input bg-muted/50 p-1"
             >
               <button
@@ -473,7 +473,7 @@ function ProductsPageInner() {
         <div className="flex justify-center py-4">
           <Button variant="outline" size="sm" onClick={reloadProducts}>
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-            Retry loading catalogue
+            Retry loading products
           </Button>
         </div>
       ) : null}
@@ -516,7 +516,7 @@ function ProductsPageInner() {
         /* Empty State */
         <EmptyState
           icon={Package}
-          title={hasActiveFilters ? "No matching products" : "Your catalogue is empty"}
+          title={hasActiveFilters ? "No matching products" : "No products yet"}
           description={
             hasActiveFilters
               ? "Try adjusting your search keywords, category, or status filter."
@@ -774,7 +774,7 @@ function ProductsPageInner() {
           if (!open) setDeleteTarget(null);
         }}
         title="Delete product?"
-        description={`This will permanently delete "${deleteTarget?.name ?? ""}" and its saved translations from the catalogue.`}
+        description={`This will permanently delete "${deleteTarget?.name ?? ""}" and its saved translations from your products.`}
         confirmLabel="Delete product"
         isLoading={isDeleting}
         onConfirm={handleConfirmDelete}
