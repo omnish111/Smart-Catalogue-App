@@ -78,6 +78,7 @@ export default function LoginPage() {
                 type="email"
                 autoComplete="email"
                 placeholder="you@company.com"
+                suppressHydrationWarning
                 aria-invalid={Boolean(errors.email)}
                 {...form.register("email")}
               />
