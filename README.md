@@ -1,6 +1,6 @@
-# Product Catalogue App
+# Smart Catalogue
 
-A full-stack **Product Catalogue** web application built with **Next.js (App Router)**, **Express.js**, **TypeScript**, and **MongoDB 8.0 (Mongoose)** — featuring authentication, role-based user management, full product management, decoupled local/ImageKit media storage, and three third-party AI & translation integrations.
+A full-stack **Smart Catalogue** web application built with **Next.js (App Router)**, **Express.js**, **TypeScript**, and **MongoDB 8.0 (Mongoose)** — featuring authentication, role-based user management, multi-image product management, decoupled local/ImageKit media storage, and three third-party AI & translation integrations.
 
 > See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for a concise summary of architectural decisions and trade-offs.
 
@@ -8,13 +8,33 @@ A full-stack **Product Catalogue** web application built with **Next.js (App Rou
 
 ## Features
 
-1. **User Authentication** — Register, login, logout, session check (`/api/auth/me`), self-profile edit, and password change using `HttpOnly` JWT cookies (`SameSite=Lax`, `Secure` in production) with `tokenVersion` session invalidation on password change.
-2. **User Management (Admin)** — Paginated user console with search, role (`admin`/`user`) and status (`active`/`inactive`) filters, create/edit/delete dialogs, and server guards preventing self-delete, self-demotion, self-deactivation, and removing the last active admin.
-3. **Product Management** — Grid & table views, KPI strip, debounced search, category/status filters, sorting, pagination, integer `priceCents` money handling (no floating-point errors), tags, owner/admin authorization, and offline SVG sample illustrations.
-4. **AI Product Image Enhancement & Generation (Gemini Image API)** — Upload JPEG/PNG/WebP (max 5 MB, magic-byte checked) or attach a safe HTTPS image URL, then enhance with presets (`studio_lighting`, `clean_white_bg`, `lifestyle_upgrade`, `sharp_ecommerce`) or generate a studio image from scratch via `@google/genai`. Includes an accessible keyboard-friendly **Before / After comparison slider**.
-5. **AI Product Description Generation (Gemini Text API)** — Generates structured product copy and suggested tags using `@google/genai` JSON schema output, with configurable tone, length, language, and key features.
-6. **Multi-Language Translation (Microsoft Azure AI Translator v3.0)** — Translates product name and description and persists saved translations per product with language-switcher pills. **Strictly restricted to 5 languages:** English (`en`), Gujarati (`gu`), Hindi (`hi`), Spanish (`es`), and French (`fr`).
-7. **Clear Error Handling & Toast Feedback** — Unified `{ error: { code, message, severity, fieldErrors? } }` JSON error envelope across all API routes paired with bottom-left color-coded `sonner` toast notifications (**red** for errors, **amber** for warnings, **green** for success).
+1. **User Authentication & Account Controls**
+   - Register, login, logout, session check (`/api/auth/me`), self-profile edit, and password change using `HttpOnly` JWT cookies (`SameSite=Lax`, `Secure` in production) with `tokenVersion` session invalidation on password change.
+   - Specific login error reasons (`USER_NOT_FOUND`, `INVALID_PASSWORD`, `ACCOUNT_INACTIVE`), sign-out confirmation dialog, light/dark mode toggle, and bottom-left toast notifications only.
+2. **User Management (Admin)**
+   - Paginated user console with search, role (`admin`/`user`) and status (`active`/`inactive`) filters, create/edit/delete dialogs, and server guards preventing self-delete, self-demotion, self-deactivation, and removing the last active admin.
+3. **Product Catalogue & My Products**
+   - Grid & table views with sequential product numbering (`#1`, `#2`, `#3`… across pages), KPI strip, debounced search, filters (`category`, `gender`, `status`, plus admin `ownerId` filter), sorting (**Newest first**, **Oldest first**, price low→high, price high→low, name A→Z), and pagination.
+   - Dedicated **My products** view (`/products?mine=true`) that preserves navigation (`?from=mine`) through detail, edit, save, cancel, and delete actions.
+   - Product details tailored for apparel/catalogue items: **Gender** (`Male` / `Female`), **Category** & **Material** dropdowns with custom entries, **INR (`₹`)** pricing stored as integer paise (`priceCents`), tags, and descriptions up to **1,000 characters**.
+   - **Statuses & visibility:** strictly `active` (**Active**), `non_active` (**Non active**), and `archived` (**Archive**). Regular users only see `active` products on the main Catalogue (non-owner direct fetches return `404`). Admins see all statuses, see every product's owner name & email, can filter by owner/status, and can manage any user's product.
+   - Product Detail page keeps the header and image column fixed while only the right-side details panel scrolls, and includes a 1-click inline **Status** switcher for owners/admins.
+4. **AI Image Enhancement (Cloudflare Workers AI)**
+   - Upload-only multi-image studio supporting up to **10 JPG/JPEG/PNG images per product** (max **10 MB** per image, magic-byte verified) with per-image delete, a single **Primary** image rule, and one-by-one enhancement.
+   - Powered by **Cloudflare Workers AI** (`@cf/black-forest-labs/flux-2-klein-4b`) via REST API.
+   - Optional enhancement preset (`studio_lighting`, `clean_white_bg`, `lifestyle_upgrade`, `sharp_ecommerce`, or **Select** for none) and optional art-direction prompt (**Enter** to enhance, **Shift+Enter** for a new line). When a preset is selected, it is strictly followed even without a prompt; when unset, no preset is injected.
+   - Includes an accessible **Before / After comparison slider** inside the studio editor before applying an enhanced image (Product Detail shows the primary/selected image and gallery thumbnails).
+5. **AI Description Generation (Gemini Multimodal Text API)**
+   - **Create Description** studio tab generates English product descriptions (up to **1,000 characters**) and 3–5 suggested lowercase tags from the uploaded product image plus product details via `@google/genai` structured JSON output.
+   - Uses a clean, scannable layout (`Opening` → `Key Features` → `•` bullets → `Ideal For:`) rendered safely in React, while keeping phrasing flexible and original per product (`temperature: 0.9`, avoiding repetitive boilerplate).
+   - Supports **Enter** to generate / **Shift+Enter** for a new line, switches dynamically between **Generate description** and **Regenerate description**, and requires clicking **Re-apply description** before replacing existing text.
+6. **Multi-Language Translation (Microsoft Azure AI Translator v3.0)**
+   - Translates product name and description and persists saved translations per product with language-switcher pills.
+   - **Strictly restricted to 5 languages:** English (`en`), Gujarati (`gu`), Hindi (`hi`), Spanish (`es`), and French (`fr`).
+   - Owners and admins can save/delete translations. Regular users can open **Quick translate** in **read-only** mode on other users' products to view translations without modifying them.
+7. **Error Handling & Notifications**
+   - Unified `{ error: { code, message, severity, fieldErrors? } }` JSON error envelope across all API routes paired exclusively with bottom-left color-coded `sonner` toast notifications (**red** for errors, **amber** for warnings, **green** for success).
+   - AI image enhancement and description generation return concise, user-friendly messages without exposing internal model, vendor, or environment-variable names.
 
 ---
 
@@ -22,11 +42,11 @@ A full-stack **Product Catalogue** web application built with **Next.js (App Rou
 
 | Layer | Technologies |
 | --- | --- |
-| **Frontend** | Next.js (App Router), React, TypeScript, Tailwind CSS, shadcn/ui (Radix), Lucide Icons, `next-themes`, `react-hook-form`, `zod`, `@hookform/resolvers`, `sonner` |
-| **Backend** | Node.js (v20+), Express.js, TypeScript (`tsx`), `helmet`, `cors`, `express-rate-limit`, `cookie-parser`, `bcryptjs`, `jsonwebtoken`, `zod` |
-| **Database** | **MongoDB 8.0 + Mongoose** *(sole database — no Docker required)* |
-| **Storage** | `multer` (`memoryStorage`) + `backend/src/services/storage.service.ts` (`local` disk under `backend/uploads/` by default, drop-in `@imagekit/nodejs` CDN switch for production) |
-| **Third-Party APIs** | `@google/genai` (Gemini Image `gemini-nano-banana-2.1` + Gemini Text `gemini-3.8-flash`), Microsoft Azure AI Translator v3.0 (REST) |
+| **Frontend** | Next.js `16.5.3` (App Router), React `19.3.1`, TypeScript, Tailwind CSS `v4`, shadcn/ui (Radix), Lucide Icons, `next-themes`, `react-hook-form`, `zod`, `@hookform/resolvers`, `sonner` |
+| **Backend** | Node.js `v20+`, Express.js `4.21`, TypeScript (`tsx`), `helmet`, `cors`, `express-rate-limit`, `cookie-parser`, `bcryptjs`, `jsonwebtoken`, `zod` |
+| **Database** | **MongoDB 8.0 + Mongoose**
+| **Storage** | `multer` (`memoryStorage`) + `backend/src/services/storage.service.ts` (`local` disk under `backend/uploads/` by default; drop-in `@imagekit/nodejs` CDN switch for production) |
+| **Third-Party APIs** | **Cloudflare Workers AI** (`@cf/black-forest-labs/flux-2-klein-4b` for image enhancement), **Google Gemini API** (`@google/genai`, default `gemini-3.8-flash` for description generation), **Microsoft Azure AI Translator v3.0** (REST) |
 | **Testing** | `vitest`, `supertest`, `mongodb-memory-server` |
 
 ---
@@ -35,13 +55,12 @@ A full-stack **Product Catalogue** web application built with **Next.js (App Rou
 
 - **Node.js** `v20+` and `npm`
 - **MongoDB 8.0** running locally (`mongod` on `127.0.0.1:27017`) **or** a MongoDB Atlas connection string
-- *(Optional)* API keys to exercise live third-party endpoints:
-  - `GEMINI_API_KEY` — Google AI Studio key (covers both image and description APIs)
-  - `AZURE_TRANSLATOR_KEY` — Microsoft Azure AI Translator key (Free F0: 2M chars/month)
-  - `AZURE_TRANSLATOR_REGION` — Azure Translator resource region (e.g. `centralindia`, `eastus`)
-  - `AZURE_TRANSLATOR_ENDPOINT` — *(optional)* defaults to `https://api.cognitive.microsofttranslator.com`
+- *(Optional)* API keys to enable live third-party integrations:
+  - `CLOUDFLARE_ACCOUNT_ID` & `CLOUDFLARE_API_TOKEN` — Cloudflare Workers AI (image enhancement; default model `@cf/black-forest-labs/flux-2-klein-4b`)
+  - `GEMINI_API_KEY` — Google AI Studio key (description generation; override model with `GEMINI_TEXT_MODEL`)
+  - `AZURE_TRANSLATOR_KEY` & `AZURE_TRANSLATOR_REGION` — Microsoft Azure AI Translator v3.0 (Free F0: 2M chars/month; optional `AZURE_TRANSLATOR_ENDPOINT` defaults to `https://api.cognitive.microsofttranslator.com`)
 
-> **No API keys yet?** The entire app (auth, user management, product CRUD, local image uploads, filters, and UI) works completely without them. Calling AI or translation endpoints without a key returns HTTP `503` with a clear amber warning toast naming the missing environment variable — no silent fake fallbacks.
+> **No API keys yet?** Authentication, user management, product CRUD, local image uploads, filters, and the UI work completely without them. Calling unconfigured AI/translation endpoints returns HTTP `503` with a warning toast instead of fake responses.
 
 ---
 
@@ -60,7 +79,7 @@ npm run install:all
 
 ### 2. Configure environment files
 
-Copy the example templates (never commit `.env` files):
+Copy the example templates (**never commit `.env` files**):
 
 ```bash
 # macOS / Linux
@@ -75,17 +94,18 @@ Copy-Item frontend\.env.example frontend\.env.local
 ```
 
 Update `backend/.env`:
-- `MONGODB_URI` — your local MongoDB or MongoDB Atlas URI (default: `mongodb://127.0.0.1:27017/catalogue_app`)
-- `JWT_SECRET` — generate a random 32+ character string, e.g.:
+- `MONGODB_URI` — local MongoDB or Atlas URI (default: `mongodb://127.0.0.1:27017/catalogue_app`)
+- `JWT_SECRET` — generate a strong 32+ character random string:
   ```bash
   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
   ```
-- `GEMINI_API_KEY` — *(optional)* enables image enhancement/generation and description generation
-- `AZURE_TRANSLATOR_KEY` & `AZURE_TRANSLATOR_REGION` — *(optional)* enables live translation into `en`, `gu`, `hi`, `es`, `fr`
+- `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_IMAGE_MODEL` — *(optional)* enables image enhancement
+- `GEMINI_API_KEY`, `GEMINI_TEXT_MODEL` — *(optional)* enables description generation
+- `AZURE_TRANSLATOR_KEY`, `AZURE_TRANSLATOR_REGION` — *(optional)* enables translation (`en`, `gu`, `hi`, `es`, `fr`)
 
 ### 3. Ensure MongoDB is running
 
-Start your local MongoDB 8.0 server (or point `MONGODB_URI` to MongoDB Atlas). Example on Windows if not installed as a service:
+Start your local MongoDB 8.0 server (or point `MONGODB_URI` to MongoDB Atlas). Example on Windows if not running as a service:
 
 ```powershell
 mkdir .mongodb-data -Force
@@ -127,9 +147,15 @@ Open **http://localhost:3000** in your browser.
 
 ---
 
-## Switching Image Storage to ImageKit (Production)
+## Local Image Storage & ImageKit Switch
 
-Images default to local disk (`backend/uploads/`, git-ignored, served safely at `/uploads`). To switch to **ImageKit CDN** without any code changes, set in `backend/.env`:
+By default (`STORAGE_PROVIDER=local`), uploaded and enhanced images are stored on disk under `backend/uploads/` (git-ignored) and served at `http://localhost:5000/uploads/<filename>`, while MongoDB stores only URLs and storage metadata:
+
+- `prod-<uuid>.<ext>` — uploaded product images
+- `orig-<uuid>.<ext>` — original source images saved during enhancement
+- `enh-<uuid>.<ext>` — AI-enhanced outputs
+
+To switch to **ImageKit CDN** in production without changing code, set in `backend/.env`:
 
 ```env
 STORAGE_PROVIDER=imagekit
@@ -143,10 +169,11 @@ IMAGEKIT_FOLDER=/catalogue-app
 
 ## REST API Reference
 
-All responses use unified JSON errors: `{ "error": { "code", "message", "severity", "fieldErrors?" } }`.
+All errors use the unified JSON envelope: `{ "error": { "code", "message", "severity", "fieldErrors?" } }`.
 
 | Group | Method & Path | Access | Description |
 | --- | --- | --- | --- |
+| **Root** | `GET /` | Public | API name, status, and health link |
 | **Health** | `GET /api/health` | Public | Server, DB, storage mode, and integration readiness booleans |
 | **Auth** | `POST /api/auth/register` | Public | Register account (`role: "user"` locked server-side) |
 | **Auth** | `POST /api/auth/login` | Public | Sign in and set `HttpOnly` JWT cookie |
@@ -159,16 +186,16 @@ All responses use unified JSON errors: `{ "error": { "code", "message", "severit
 | **Users** | `POST /api/users` | Admin | Create user with assigned role |
 | **Users** | `PATCH /api/users/:id` | Admin | Update user (guards self/last-admin) |
 | **Users** | `DELETE /api/users/:id` | Admin | Delete user (guards self/last-admin) |
-| **Products** | `GET /api/products` | Auth | Search, filter (`category`, `status`), sort, paginate + KPI stats |
+| **Products** | `GET /api/products` | Auth | Filter (`search`, `category`, `gender`, `status`, `ownerId`, `mine`), sort (`newest`, `oldest`, `price_asc`, `price_desc`, `name_asc`), paginate + KPI stats |
 | **Products** | `GET /api/products/categories` | Auth | Distinct categories |
-| **Products** | `GET /api/products/:id` | Auth | Single product with saved translations |
-| **Products** | `POST /api/products` | Auth | Create product |
+| **Products** | `GET /api/products/:id` | Auth | Single product with saved translations (`404` if non-active and not owner/admin) |
+| **Products** | `POST /api/products` | Auth | Create product (with up to 10 images) |
 | **Products** | `PATCH /api/products/:id` | Owner/Admin | Update product & clean up replaced stored images |
 | **Products** | `DELETE /api/products/:id` | Owner/Admin | Delete product & best-effort image cleanup |
 | **Products** | `POST /api/products/:id/translations` | Owner/Admin | Save/upsert translation (`en`, `gu`, `hi`, `es`, `fr`) |
 | **Products** | `DELETE /api/products/:id/translations/:lang` | Owner/Admin | Remove a saved translation |
-| **Products** | `POST /api/products/upload-image` | Auth | Upload JPEG/PNG/WebP image via `storage.service.ts` |
-| **AI** | `POST /api/integrations/enhance-image` | Auth | Enhance uploaded/URL image or generate studio image via Gemini |
+| **Products** | `POST /api/products/upload-image` | Auth | Upload JPG/JPEG/PNG image (max 10 MB) via `storage.service.ts` |
+| **AI** | `POST /api/integrations/enhance-image` | Auth | Upload-only image enhancement via Cloudflare Workers AI |
 | **AI** | `POST /api/integrations/generate-description` | Auth | Generate structured description & tags via Gemini |
 | **Translate** | `POST /api/integrations/translate` | Auth | Translate text via Azure Translator v3.0 (`en`, `gu`, `hi`, `es`, `fr`) |
 
@@ -177,27 +204,27 @@ All responses use unified JSON errors: `{ "error": { "code", "message", "severit
 ## Testing & Verification
 
 ```bash
-# Backend automated tests (Vitest + Supertest + mongodb-memory-server)
+# Backend automated tests (Vitest + Supertest + mongodb-memory-server — 5 files, 31 tests)
 cd backend && npm test
 
-# Type-checking
+# Type-checking (backend + frontend)
 npm run typecheck
 
 # Frontend lint
 cd frontend && npm run lint
 
-# Production builds
+# Production builds (backend + frontend)
 npm run build
 ```
 
 ---
 
-## Short Implementation Note (What Was Built & Why)
+## Implementation Note (What Was Built & Why)
 
-I built the catalogue app as two clean TypeScript services (`backend/` Express + Mongoose, `frontend/` Next.js App Router + Tailwind CSS + shadcn/ui) so reviewers can read, run, and verify each layer independently. Authentication uses `HttpOnly` JWT cookies with per-request active-user and `tokenVersion` checks to protect against XSS and stale sessions. Product prices are stored as integer `priceCents` to prevent floating-point errors, image uploads are isolated behind `storage.service.ts` (local disk for effortless setup, drop-in ImageKit CDN for production) with ownership provenance to block cross-user asset deletion, and all external integrations (Gemini Image, Gemini Text, Microsoft Azure AI Translator v3.0 restricted to `en/gu/hi/es/fr`) fail transparently with HTTP `503` warnings when keys are omitted instead of faking responses.
+Smart Catalogue is split into two clean TypeScript apps (`backend/` Express + Mongoose, `frontend/` Next.js App Router + Tailwind CSS + shadcn/ui) so each layer stays easy to run, test, and maintain. Authentication uses `HttpOnly` JWT cookies with per-request active-user and `tokenVersion` verification. Product prices are stored as integer paise (`priceCents`) to avoid floating-point errors, media uploads sit behind `storage.service.ts` (local disk by default, drop-in ImageKit CDN for production) with ownership provenance checks, and third-party services are cleanly decoupled: **Cloudflare Workers AI** (`@cf/black-forest-labs/flux-2-klein-4b`) for upload-only image enhancement, **Google Gemini** (`@google/genai`) for flexible image-aware product descriptions, and **Microsoft Azure AI Translator v3.0** for `en/gu/hi/es/fr` translation — all returning clear HTTP `503` warnings when unconfigured rather than fake fallbacks.
 
 ---
 
 ## Deployment Note (Cross-Domain Cookies)
 
-Auth cookies use `SameSite=Lax` (ideal for `localhost:3000` ↔ `localhost:5000` or same-site subdomains like `app.example.com` ↔ `api.example.com`). If deploying frontend and backend on different root domains, place them behind a single reverse proxy or update cookie `sameSite` / `secure` settings accordingly.
+Auth cookies use `SameSite=Lax` (ideal for `localhost:3000` ↔ `localhost:5000` or same-site subdomains like `app.example.com` ↔ `api.example.com`). If deploying frontend and backend on different root domains, place them behind a single reverse proxy or adjust cookie `sameSite` / `secure` settings accordingly.
