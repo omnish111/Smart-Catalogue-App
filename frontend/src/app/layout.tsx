@@ -21,8 +21,8 @@ const plusJakarta = Plus_Jakarta_Sans({
 
 export const metadata: Metadata = {
   title: {
-    default: "Atelier Catalogue",
-    template: "%s · Atelier Catalogue",
+    default: "Smart Catalogue",
+    template: "%s · Smart Catalogue",
   },
   description:
     "Editorial product catalogue admin with AI image enhancement, copy generation, and multilingual localization.",

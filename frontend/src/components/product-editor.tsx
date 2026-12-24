@@ -4,7 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useForm, useWatch } from "react-hook-form";
+import { type FieldErrors, useForm, useWatch } from "react-hook-form";
 import {
   ArrowLeft,
   Image as ImageIcon,
@@ -36,19 +36,26 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { productsApi, type ProductWritePayload } from "@/lib/api";
-import { PRODUCT_STATUSES } from "@/lib/constants";
+import {
+  CLOTHING_CATEGORIES,
+  CUSTOM_OPTION_VALUE,
+  GARMENT_MATERIALS,
+  MAX_DESCRIPTION_LENGTH,
+  PRODUCT_GENDERS,
+  PRODUCT_STATUSES,
+} from "@/lib/constants";
 import { notify } from "@/lib/notify";
 import { productFormSchema, type ProductFormValues } from "@/lib/schemas";
 import type {
   Product,
-  ProductImageDraft,
+  ProductGender,
+  ProductImageItem,
   ProductStatus,
   ProductTranslation,
 } from "@/lib/types";
 import {
-  emptyProductImageDraft,
-  formatCurrencyPreview,
   getEntityId,
+  getProductGalleryImages,
   parsePriceToCents,
   priceCentsToInputString,
 } from "@/lib/utils";
@@ -56,6 +63,7 @@ import {
 interface ProductEditorProps {
   mode: "create" | "edit";
   initialProduct?: Product;
+  fromMine?: boolean;
 }
 
 function parseTagsString(raw: string): string[] {
@@ -73,36 +81,51 @@ function parseTagsString(raw: string): string[] {
   return result;
 }
 
-export function ProductEditor({ mode, initialProduct }: ProductEditorProps) {
+function isPresetValue(list: ReadonlyArray<string>, val: string | null | undefined): boolean {
+  if (!val) return false;
+  return list.includes(val);
+}
+
+export function ProductEditor({
+  mode,
+  initialProduct,
+  fromMine = false,
+}: ProductEditorProps) {
   const router = useRouter();
+  const qs = fromMine ? "?from=mine" : "";
+  const listHref = fromMine ? "/products?mine=true" : "/products";
+  const listLabel = fromMine ? "Back to my products" : "Back to catalogue";
   const productId = mode === "edit" ? getEntityId(initialProduct) : undefined;
 
-  const [image, setImage] = React.useState<ProductImageDraft>(() =>
-    initialProduct
-      ? {
-          imageUrl: initialProduct.imageUrl ?? null,
-          imageStorageKey: initialProduct.imageStorageKey ?? null,
-          imageStorageProvider: initialProduct.imageStorageProvider ?? null,
-          originalImageUrl: initialProduct.originalImageUrl ?? null,
-          originalImageStorageKey: initialProduct.originalImageStorageKey ?? null,
-          originalImageStorageProvider:
-            initialProduct.originalImageStorageProvider ?? null,
-          imageIsEnhanced: Boolean(initialProduct.imageIsEnhanced),
-          imagePreset: initialProduct.imagePreset ?? null,
-          imageModel: initialProduct.imageModel ?? null,
-        }
-      : emptyProductImageDraft()
+  const [images, setImages] = React.useState<ProductImageItem[]>(() =>
+    getProductGalleryImages(initialProduct)
   );
   const [translations, setTranslations] = React.useState<ProductTranslation[]>(
     initialProduct?.translations ?? []
   );
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
+  const [materialMode, setMaterialMode] = React.useState<"preset" | "custom">(() => {
+    const initialMat = initialProduct?.material?.trim() ?? "";
+    return initialMat && !isPresetValue(GARMENT_MATERIALS, initialMat)
+      ? "custom"
+      : "preset";
+  });
+
+  const [categoryMode, setCategoryMode] = React.useState<"preset" | "custom">(() => {
+    const initialCat = initialProduct?.category?.trim() ?? "";
+    return initialCat && !isPresetValue(CLOTHING_CATEGORIES, initialCat)
+      ? "custom"
+      : "preset";
+  });
+
   const form = useForm<ProductFormValues>({
     resolver: zodResolver(productFormSchema),
     defaultValues: {
       name: initialProduct?.name ?? "",
       sku: initialProduct?.sku ?? "",
+      gender: initialProduct?.gender ?? "",
+      material: initialProduct?.material ?? "",
       category: initialProduct?.category ?? "",
       price: initialProduct ? priceCentsToInputString(initialProduct.priceCents) : "",
       stock: initialProduct ? String(initialProduct.stock) : "0",
@@ -113,25 +136,46 @@ export function ProductEditor({ mode, initialProduct }: ProductEditorProps) {
   });
 
   const watchedName = useWatch({ control: form.control, name: "name" }) ?? "";
+  const watchedGender = useWatch({ control: form.control, name: "gender" }) ?? "";
+  const watchedMaterial = useWatch({ control: form.control, name: "material" }) ?? "";
   const watchedCategory = useWatch({ control: form.control, name: "category" }) ?? "";
-  const watchedPrice = useWatch({ control: form.control, name: "price" }) ?? "";
   const watchedStatus = useWatch({ control: form.control, name: "status" }) ?? "active";
   const watchedTagsInput = useWatch({ control: form.control, name: "tagsInput" }) ?? "";
   const watchedDescription =
     useWatch({ control: form.control, name: "description" }) ?? "";
 
-  const pricePreview = formatCurrencyPreview(watchedPrice);
   const currentTags = React.useMemo(
     () => parseTagsString(watchedTagsInput),
     [watchedTagsInput]
   );
 
+  const materialSelectValue =
+    materialMode === "custom"
+      ? CUSTOM_OPTION_VALUE
+      : isPresetValue(GARMENT_MATERIALS, watchedMaterial)
+        ? watchedMaterial
+        : "";
+
+  const categorySelectValue =
+    categoryMode === "custom"
+      ? CUSTOM_OPTION_VALUE
+      : isPresetValue(CLOTHING_CATEGORIES, watchedCategory)
+        ? watchedCategory
+        : "";
+
   const handleApplyDescription = (text: string, applyMode: "replace" | "append") => {
-    const next =
+    const combined =
       applyMode === "append" && watchedDescription.trim()
         ? `${watchedDescription.trim()}\n\n${text.trim()}`
         : text.trim();
-    form.setValue("description", next, { shouldDirty: true, shouldValidate: true });
+    const clamped =
+      combined.length > MAX_DESCRIPTION_LENGTH
+        ? combined.slice(0, MAX_DESCRIPTION_LENGTH).trimEnd()
+        : combined;
+    form.setValue("description", clamped, {
+      shouldDirty: true,
+      shouldValidate: true,
+    });
   };
 
   const handleAddTag = (tag: string) => {
@@ -144,11 +188,54 @@ export function ProductEditor({ mode, initialProduct }: ProductEditorProps) {
     });
   };
 
+  const collectMissingRequiredFields = (values: ProductFormValues): string[] => {
+    const missing: string[] = [];
+    if (!values.name.trim()) missing.push("Product name");
+    if (values.gender !== "Male" && values.gender !== "Female") missing.push("Gender");
+    if (!values.material.trim()) missing.push("Material");
+    if (!values.category.trim()) missing.push("Category");
+    if (!values.price.trim()) missing.push("Price");
+    if (!values.description.trim()) missing.push("Description");
+    if (images.length === 0) missing.push("Image");
+    return missing;
+  };
+
+  const onInvalid = (fieldErrors: FieldErrors<ProductFormValues>) => {
+    const values = form.getValues();
+    const missingFields = collectMissingRequiredFields(values);
+
+    if (missingFields.length > 0) {
+      notify.error("Required fields missing", {
+        description: `Please complete: ${missingFields.join(", ")}`,
+      });
+      return;
+    }
+
+    const firstError = Object.values(fieldErrors).find(
+      (err) => typeof err?.message === "string" && err.message.trim().length > 0
+    );
+    if (firstError?.message) {
+      notify.error("Validation error", {
+        description: firstError.message,
+      });
+    }
+  };
+
   const onSubmit = async (values: ProductFormValues) => {
+    if (images.length === 0) {
+      notify.error("Required fields missing", {
+        description: "Please complete: Image",
+      });
+      return;
+    }
+
     const priceCents = parsePriceToCents(values.price);
     if (priceCents === null) {
       form.setError("price", {
-        message: "Enter a valid non-negative price with up to 2 decimals.",
+        message: "Enter a valid non-negative INR price with up to 2 decimals.",
+      });
+      notify.error("Validation error", {
+        description: "Enter a valid non-negative INR price with up to 2 decimals.",
       });
       return;
     }
@@ -156,27 +243,50 @@ export function ProductEditor({ mode, initialProduct }: ProductEditorProps) {
     const stock = Number.parseInt(values.stock, 10);
     if (!Number.isSafeInteger(stock) || stock < 0) {
       form.setError("stock", { message: "Stock must be a non-negative whole number." });
+      notify.error("Validation error", {
+        description: "Stock must be a non-negative whole number.",
+      });
       return;
     }
 
+    const normalizedImages: ProductImageItem[] = images.map((img, idx) => ({
+      ...img,
+      isPrimary:
+        images.some((item) => item.isPrimary) ? Boolean(img.isPrimary) : idx === 0,
+    }));
+    const primaryImage =
+      normalizedImages.find((img) => img.isPrimary) ?? normalizedImages[0];
+
+    const isCreate = mode === "create";
+    const trimmedSku = values.sku.trim();
+
     const payload: ProductWritePayload = {
       name: values.name.trim(),
-      sku: values.sku.trim() ? values.sku.trim() : null,
+      sku: trimmedSku ? trimmedSku : isCreate ? undefined : null,
+      gender: values.gender as ProductGender,
+      material: values.material.trim(),
       category: values.category.trim(),
       description: values.description.trim(),
       priceCents,
       stock,
       status: values.status,
       tags: parseTagsString(values.tagsInput),
-      imageUrl: image.imageUrl,
-      imageStorageKey: image.imageStorageKey,
-      imageStorageProvider: image.imageStorageProvider,
-      originalImageUrl: image.originalImageUrl,
-      originalImageStorageKey: image.originalImageStorageKey,
-      originalImageStorageProvider: image.originalImageStorageProvider,
-      imageIsEnhanced: Boolean(image.imageIsEnhanced),
-      imagePreset: image.imagePreset,
-      imageModel: image.imageModel,
+      images: normalizedImages,
+      imageUrl: primaryImage?.imageUrl ?? (isCreate ? undefined : null),
+      imageStorageKey:
+        primaryImage?.imageStorageKey ?? (isCreate ? undefined : null),
+      imageStorageProvider:
+        primaryImage?.imageStorageProvider ?? (isCreate ? undefined : null),
+      originalImageUrl:
+        primaryImage?.originalImageUrl ?? (isCreate ? undefined : null),
+      originalImageStorageKey:
+        primaryImage?.originalImageStorageKey ?? (isCreate ? undefined : null),
+      originalImageStorageProvider:
+        primaryImage?.originalImageStorageProvider ??
+        (isCreate ? undefined : null),
+      imageIsEnhanced: Boolean(primaryImage?.imageIsEnhanced),
+      imagePreset: primaryImage?.imagePreset ?? (isCreate ? undefined : null),
+      imageModel: primaryImage?.imageModel ?? (isCreate ? undefined : null),
     };
 
     setIsSubmitting(true);
@@ -211,7 +321,7 @@ export function ProductEditor({ mode, initialProduct }: ProductEditorProps) {
         notify.success("Product saved", {
           description: `Changes to "${res.product.name}" are live.`,
         });
-        router.push(`/products/${productId}`);
+        router.push(`/products/${productId}${qs}`);
       }
     } catch (err: unknown) {
       const apiErr = err as { fieldErrors?: Record<string, string | string[]> };
@@ -236,27 +346,27 @@ export function ProductEditor({ mode, initialProduct }: ProductEditorProps) {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
           <Link
-            href={mode === "edit" && productId ? `/products/${productId}` : "/products"}
+            href={mode === "edit" && productId ? `/products/${productId}${qs}` : listHref}
             className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            {mode === "edit" ? "Back to product" : "Back to catalogue"}
+            {mode === "edit" ? "Back to product" : listLabel}
           </Link>
           <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">
             {mode === "edit" ? `Edit ${initialProduct?.name ?? "product"}` : "Create product"}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Update catalogue details on the left and enhance imagery, copy, or translations on the right.
+            Update garment details on the left and enhance photography, descriptions, or translations on the right.
           </p>
         </div>
         <div className="flex items-center gap-2">
           <Button variant="outline" asChild>
-            <Link href={mode === "edit" && productId ? `/products/${productId}` : "/products"}>
+            <Link href={mode === "edit" && productId ? `/products/${productId}${qs}` : listHref}>
               Cancel
             </Link>
           </Button>
           <Button
-            onClick={form.handleSubmit(onSubmit)}
+            onClick={form.handleSubmit(onSubmit, onInvalid)}
             disabled={isSubmitting}
           >
             {isSubmitting ? (
@@ -273,7 +383,7 @@ export function ProductEditor({ mode, initialProduct }: ProductEditorProps) {
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
         {/* Left: Product Form */}
         <form
-          onSubmit={form.handleSubmit(onSubmit)}
+          onSubmit={form.handleSubmit(onSubmit, onInvalid)}
           noValidate
           className="space-y-6 xl:col-span-6"
         >
@@ -281,7 +391,7 @@ export function ProductEditor({ mode, initialProduct }: ProductEditorProps) {
             <CardHeader>
               <CardTitle>Product details</CardTitle>
               <CardDescription>
-                Core identity, pricing, inventory, and storefront description.
+                Core identity, garment attributes, INR pricing, inventory, and storefront description.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
@@ -289,7 +399,7 @@ export function ProductEditor({ mode, initialProduct }: ProductEditorProps) {
                 <Label htmlFor="name">Product name</Label>
                 <Input
                   id="name"
-                  placeholder="E.g. Ceramic Pour-Over Dripper"
+                  placeholder="E.g. Handloom Cotton Kurta"
                   aria-invalid={Boolean(errors.name)}
                   {...form.register("name")}
                 />
@@ -300,12 +410,42 @@ export function ProductEditor({ mode, initialProduct }: ProductEditorProps) {
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
+                  <Label htmlFor="gender">Gender</Label>
+                  <Select
+                    value={watchedGender}
+                    onValueChange={(val) =>
+                      form.setValue("gender", val, {
+                        shouldDirty: true,
+                        shouldValidate: true,
+                      })
+                    }
+                  >
+                    <SelectTrigger
+                      id="gender"
+                      aria-invalid={Boolean(errors.gender)}
+                    >
+                      <SelectValue placeholder="Select gender" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {PRODUCT_GENDERS.map((g) => (
+                        <SelectItem key={g} value={g}>
+                          {g}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {errors.gender ? (
+                    <p className="text-xs text-destructive">{errors.gender.message}</p>
+                  ) : null}
+                </div>
+
+                <div className="space-y-1.5">
                   <Label htmlFor="sku">
                     SKU <span className="font-normal text-muted-foreground">(optional)</span>
                   </Label>
                   <Input
                     id="sku"
-                    placeholder="E.g. CER-DRP-01"
+                    placeholder="E.g. KRT-CTN-01"
                     aria-invalid={Boolean(errors.sku)}
                     {...form.register("sku")}
                   />
@@ -313,15 +453,108 @@ export function ProductEditor({ mode, initialProduct }: ProductEditorProps) {
                     <p className="text-xs text-destructive">{errors.sku.message}</p>
                   ) : null}
                 </div>
+              </div>
 
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {/* Materials dropdown + custom input */}
                 <div className="space-y-1.5">
-                  <Label htmlFor="category">Category</Label>
-                  <Input
-                    id="category"
-                    placeholder="E.g. Kitchenware"
-                    aria-invalid={Boolean(errors.category)}
-                    {...form.register("category")}
-                  />
+                  <Label htmlFor="material-select">Materials</Label>
+                  <Select
+                    value={materialSelectValue}
+                    onValueChange={(val) => {
+                      if (val === CUSTOM_OPTION_VALUE) {
+                        setMaterialMode("custom");
+                        if (isPresetValue(GARMENT_MATERIALS, watchedMaterial)) {
+                          form.setValue("material", "", {
+                            shouldDirty: true,
+                            shouldValidate: false,
+                          });
+                        }
+                      } else {
+                        setMaterialMode("preset");
+                        form.setValue("material", val, {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        });
+                      }
+                    }}
+                  >
+                    <SelectTrigger
+                      id="material-select"
+                      aria-invalid={Boolean(errors.material)}
+                    >
+                      <SelectValue placeholder="Select material" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {GARMENT_MATERIALS.map((mat) => (
+                        <SelectItem key={mat} value={mat}>
+                          {mat}
+                        </SelectItem>
+                      ))}
+                      <SelectItem value={CUSTOM_OPTION_VALUE}>Custom...</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {materialMode === "custom" ? (
+                    <Input
+                      id="material-custom"
+                      aria-label="Custom material"
+                      placeholder="Enter custom material (e.g. Organic Hemp)"
+                      aria-invalid={Boolean(errors.material)}
+                      {...form.register("material")}
+                    />
+                  ) : null}
+                  {errors.material ? (
+                    <p className="text-xs text-destructive">{errors.material.message}</p>
+                  ) : null}
+                </div>
+
+                {/* Category dropdown + custom input */}
+                <div className="space-y-1.5">
+                  <Label htmlFor="category-select">Category</Label>
+                  <Select
+                    value={categorySelectValue}
+                    onValueChange={(val) => {
+                      if (val === CUSTOM_OPTION_VALUE) {
+                        setCategoryMode("custom");
+                        if (isPresetValue(CLOTHING_CATEGORIES, watchedCategory)) {
+                          form.setValue("category", "", {
+                            shouldDirty: true,
+                            shouldValidate: false,
+                          });
+                        }
+                      } else {
+                        setCategoryMode("preset");
+                        form.setValue("category", val, {
+                          shouldDirty: true,
+                          shouldValidate: true,
+                        });
+                      }
+                    }}
+                  >
+                    <SelectTrigger
+                      id="category-select"
+                      aria-invalid={Boolean(errors.category)}
+                    >
+                      <SelectValue placeholder="Select category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {CLOTHING_CATEGORIES.map((cat) => (
+                        <SelectItem key={cat} value={cat}>
+                          {cat}
+                        </SelectItem>
+                      ))}
+                      <SelectItem value={CUSTOM_OPTION_VALUE}>Custom...</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  {categoryMode === "custom" ? (
+                    <Input
+                      id="category-custom"
+                      aria-label="Custom category"
+                      placeholder="Enter custom category (e.g. Winter Wear)"
+                      aria-invalid={Boolean(errors.category)}
+                      {...form.register("category")}
+                    />
+                  ) : null}
                   {errors.category ? (
                     <p className="text-xs text-destructive">{errors.category.message}</p>
                   ) : null}
@@ -330,15 +563,15 @@ export function ProductEditor({ mode, initialProduct }: ProductEditorProps) {
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="price">Price (USD)</Label>
+                  <Label htmlFor="price">Price (INR)</Label>
                   <div className="relative">
                     <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
-                      $
+                      ₹
                     </span>
                     <Input
                       id="price"
                       inputMode="decimal"
-                      placeholder="48.00"
+                      placeholder="1499.00"
                       className="pl-7 tabular-nums"
                       aria-invalid={Boolean(errors.price)}
                       {...form.register("price")}
@@ -346,10 +579,6 @@ export function ProductEditor({ mode, initialProduct }: ProductEditorProps) {
                   </div>
                   {errors.price ? (
                     <p className="text-xs text-destructive">{errors.price.message}</p>
-                  ) : pricePreview ? (
-                    <p className="text-xs text-muted-foreground tabular-nums">
-                      Stored as {pricePreview} ({parsePriceToCents(watchedPrice)}¢)
-                    </p>
                   ) : null}
                 </div>
 
@@ -397,7 +626,7 @@ export function ProductEditor({ mode, initialProduct }: ProductEditorProps) {
                 <Label htmlFor="tagsInput">Tags (comma-separated)</Label>
                 <Input
                   id="tagsInput"
-                  placeholder="ceramic, handmade, coffee, minimalist"
+                  placeholder="cotton, handloom, kurta, ethnic"
                   aria-invalid={Boolean(errors.tagsInput)}
                   {...form.register("tagsInput")}
                 />
@@ -409,14 +638,15 @@ export function ProductEditor({ mode, initialProduct }: ProductEditorProps) {
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between gap-2">
                   <Label htmlFor="description">Description</Label>
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {watchedDescription.length} / 5000
+                  <span className="text-xs tabular-nums text-muted-foreground">
+                    {watchedDescription.length} / {MAX_DESCRIPTION_LENGTH}
                   </span>
                 </div>
                 <Textarea
                   id="description"
                   rows={7}
-                  placeholder="Write a clear, factual description or use the AI Copy tab to draft one."
+                  maxLength={MAX_DESCRIPTION_LENGTH}
+                  placeholder="Write a clear, factual description or use the Create Description tab."
                   aria-invalid={Boolean(errors.description)}
                   {...form.register("description")}
                 />
@@ -443,9 +673,9 @@ export function ProductEditor({ mode, initialProduct }: ProductEditorProps) {
         <div className="xl:col-span-6">
           <Card>
             <CardHeader className="pb-4">
-              <CardTitle>Media & AI studio</CardTitle>
+              <CardTitle>Media &amp; AI studio</CardTitle>
               <CardDescription>
-                Enhance photography, draft product copy, and localize into 5 supported languages.
+                Upload up to 10 product photos, enhance them one at a time, generate English descriptions, and localize into 5 supported languages.
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -457,7 +687,7 @@ export function ProductEditor({ mode, initialProduct }: ProductEditorProps) {
                   </TabsTrigger>
                   <TabsTrigger value="copy">
                     <Sparkles className="h-4 w-4" aria-hidden="true" />
-                    <span className="truncate">AI copy</span>
+                    <span className="truncate">Create Description</span>
                   </TabsTrigger>
                   <TabsTrigger value="translate">
                     <Languages className="h-4 w-4" aria-hidden="true" />
@@ -469,17 +699,20 @@ export function ProductEditor({ mode, initialProduct }: ProductEditorProps) {
 
                 <TabsContent value="image">
                   <ImageStudioTab
-                    currentImage={image}
+                    images={images}
                     productName={watchedName}
                     category={watchedCategory}
-                    onImageChange={setImage}
+                    onImagesChange={setImages}
                   />
                 </TabsContent>
 
                 <TabsContent value="copy">
                   <AiCopyTab
                     productName={watchedName}
+                    gender={watchedGender}
+                    material={watchedMaterial}
                     category={watchedCategory}
+                    images={images}
                     currentDescription={watchedDescription}
                     currentTags={currentTags}
                     onApplyDescription={handleApplyDescription}

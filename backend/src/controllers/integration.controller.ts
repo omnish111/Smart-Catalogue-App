@@ -5,10 +5,11 @@ import type {
   DescriptionTone,
   EnhanceMode,
   EnhancePreset,
+  ProductGender,
 } from '../config/constants';
 import { UploadedAssetModel } from '../models/uploadedAsset.model';
 import { enhanceImageSchema } from '../schemas/integration.schema';
-import { enhanceOrGenerateImage } from '../services/geminiImage.service';
+import { enhanceImageWithCloudflare } from '../services/cloudflareImage.service';
 import { generateProductDescription } from '../services/geminiText.service';
 import { translateContent } from '../services/translate.service';
 import { AppError } from '../utils/appError';
@@ -32,11 +33,16 @@ export const handleEnhanceImage = asyncHandler(async (req: Request, res: Respons
     );
   }
 
-  const result = await enhanceOrGenerateImage({
+  const imageUrl = parsed.data.imageUrl || undefined;
+  if (!req.file && !imageUrl) {
+    throw AppError.badRequest('Please upload image', { image: 'Please upload image' }, 'IMAGE_REQUIRED');
+  }
+
+  const result = await enhanceImageWithCloudflare({
     mode: parsed.data.mode as EnhanceMode,
     file: req.file ? { buffer: req.file.buffer, mimetype: req.file.mimetype } : undefined,
-    imageUrl: parsed.data.imageUrl || undefined,
-    preset: parsed.data.preset as EnhancePreset,
+    imageUrl,
+    preset: (parsed.data.preset ?? null) as EnhancePreset | null,
     prompt: parsed.data.prompt || undefined,
     productName: parsed.data.productName || undefined,
     category: parsed.data.category || undefined,
@@ -66,8 +72,11 @@ export const handleEnhanceImage = asyncHandler(async (req: Request, res: Respons
 
 export const handleGenerateDescription = asyncHandler(async (req: Request, res: Response) => {
   const body = req.body as {
-    name: string;
+    name?: string;
+    gender?: ProductGender;
+    material?: string;
     category?: string;
+    imageUrl?: string;
     keyFeatures?: string | string[];
     tone: DescriptionTone;
     length: DescriptionLength;

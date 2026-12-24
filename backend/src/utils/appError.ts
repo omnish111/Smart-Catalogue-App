@@ -60,7 +60,7 @@ export class AppError extends Error {
     return new AppError({ statusCode: 409, code, message, severity: 'error', fieldErrors });
   }
 
-  static payloadTooLarge(message = 'Uploaded file exceeds the 5 MB size limit.', code = 'FILE_TOO_LARGE') {
+  static payloadTooLarge(message = 'Uploaded file exceeds the 10 MB size limit.', code = 'FILE_TOO_LARGE') {
     return new AppError({ statusCode: 413, code, message, severity: 'error' });
   }
 

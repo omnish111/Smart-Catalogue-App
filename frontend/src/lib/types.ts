@@ -1,6 +1,8 @@
 export type UserRole = "admin" | "user";
 
-export type ProductStatus = "active" | "draft" | "archived";
+export type ProductStatus = "active" | "non_active" | "archived";
+
+export type ProductGender = "Male" | "Female";
 
 export type TranslationLanguageCode = "en" | "gu" | "hi" | "es" | "fr";
 
@@ -14,11 +16,7 @@ export type EnhancePreset =
   | "lifestyle_upgrade"
   | "sharp_ecommerce";
 
-export type CopyTone = "professional" | "casual" | "luxury" | "concise";
-
-export type CopyLength = "short" | "medium" | "detailed";
-
-export type ProductSort = "newest" | "price_asc" | "price_desc" | "name_asc";
+export type ProductSort = "newest" | "oldest" | "price_asc" | "price_desc" | "name_asc";
 
 export type ErrorSeverity = "error" | "warning" | "info";
 
@@ -61,16 +59,24 @@ export interface ProductImageDraft {
   imageModel: string | null;
 }
 
+export interface ProductImageItem extends ProductImageDraft {
+  id: string;
+  isPrimary: boolean;
+}
+
 export interface Product extends ProductImageDraft {
   id: string;
   name: string;
   sku?: string | null;
+  gender: ProductGender | null;
+  material: string | null;
   category: string;
   description: string;
   priceCents: number;
   stock: number;
   status: ProductStatus;
   tags: string[];
+  images: ProductImageItem[];
   translations: ProductTranslation[];
   ownerId: string;
   ownerName: string;
@@ -135,7 +141,7 @@ export interface EnhanceImageResponse {
   storageProvider: StorageProvider;
   storageKey: string | null;
   enhancedStorageKey: string | null;
-  preset: string;
+  preset: string | null;
   model: string;
   provider: string;
 }

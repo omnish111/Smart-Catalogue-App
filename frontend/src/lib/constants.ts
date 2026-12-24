@@ -1,7 +1,6 @@
 import type {
-  CopyLength,
-  CopyTone,
   EnhancePreset,
+  ProductGender,
   ProductSort,
   ProductStatus,
   TranslationLanguageCode,
@@ -12,6 +11,57 @@ export const API_BASE_URL = (
 ).replace(/\/+$/, "");
 
 export const LOW_STOCK_THRESHOLD = 10;
+
+export const MAX_IMAGE_BYTES = 10 * 1024 * 1024; // 10 MB
+export const MAX_PRODUCT_IMAGES = 10;
+export const MAX_DESCRIPTION_LENGTH = 1000;
+
+export const ALLOWED_IMAGE_MIME_TYPES = ["image/jpeg", "image/png"] as const;
+
+export const CUSTOM_OPTION_VALUE = "__custom__";
+export const SELECT_NONE_VALUE = "__none__";
+
+export const PRODUCT_GENDERS: ReadonlyArray<ProductGender> = [
+  "Male",
+  "Female",
+] as const;
+
+export const GARMENT_MATERIALS: ReadonlyArray<string> = [
+  "Cotton",
+  "Linen",
+  "Silk",
+  "Wool",
+  "Polyester",
+  "Denim",
+  "Rayon",
+  "Viscose",
+  "Chiffon",
+  "Georgette",
+  "Velvet",
+  "Satin",
+  "Nylon",
+  "Cashmere",
+  "Fleece",
+  "Fabric",
+  "Cotton Blend",
+] as const;
+
+export const CLOTHING_CATEGORIES: ReadonlyArray<string> = [
+  "T-shirt",
+  "Shirt",
+  "Dress",
+  "Saris",
+  "Childwear",
+  "Kurta",
+  "Lehenga",
+  "Trousers",
+  "Jeans",
+  "Jacket",
+  "Sweater",
+  "Skirt",
+  "Activewear",
+  "Ethnic Wear",
+] as const;
 
 export const ALLOWED_LANGUAGES: ReadonlyArray<{
   code: TranslationLanguageCode;
@@ -59,34 +109,13 @@ export const ENHANCE_PRESETS: ReadonlyArray<{
   },
 ] as const;
 
-export const COPY_TONES: ReadonlyArray<{
-  value: CopyTone;
-  label: string;
-  hint: string;
-}> = [
-  { value: "professional", label: "Professional", hint: "Clear, authoritative" },
-  { value: "casual", label: "Casual", hint: "Friendly, approachable" },
-  { value: "luxury", label: "Luxury", hint: "Refined, elevated" },
-  { value: "concise", label: "Concise", hint: "Direct, scannable" },
-] as const;
-
-export const COPY_LENGTHS: ReadonlyArray<{
-  value: CopyLength;
-  label: string;
-  hint: string;
-}> = [
-  { value: "short", label: "Short", hint: "1–2 sentences" },
-  { value: "medium", label: "Medium", hint: "1 crisp paragraph" },
-  { value: "detailed", label: "Detailed", hint: "Rich overview" },
-] as const;
-
 export const PRODUCT_STATUSES: ReadonlyArray<{
   value: ProductStatus;
   label: string;
 }> = [
   { value: "active", label: "Active" },
-  { value: "draft", label: "Draft" },
-  { value: "archived", label: "Archived" },
+  { value: "non_active", label: "Non active" },
+  { value: "archived", label: "Archive" },
 ] as const;
 
 export const PRODUCT_SORT_OPTIONS: ReadonlyArray<{
@@ -94,6 +123,7 @@ export const PRODUCT_SORT_OPTIONS: ReadonlyArray<{
   label: string;
 }> = [
   { value: "newest", label: "Newest first" },
+  { value: "oldest", label: "Oldest first" },
   { value: "price_asc", label: "Price: low to high" },
   { value: "price_desc", label: "Price: high to low" },
   { value: "name_asc", label: "Name: A–Z" },

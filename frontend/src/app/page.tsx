@@ -21,7 +21,7 @@ export default function HomePage() {
       </div>
       <div className="space-y-1">
         <h1 className="font-display text-lg font-semibold text-foreground">
-          Atelier Catalogue
+          Smart Catalogue
         </h1>
         <p className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

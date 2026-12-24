@@ -1,21 +1,43 @@
 "use client";
 
 import Link from "next/link";
-import { Edit3, Eye, ImageIcon, Languages, Sparkles, Trash2 } from "lucide-react";
+import { Edit3, Eye, ImageIcon, Images, Languages, Sparkles, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LOW_STOCK_THRESHOLD } from "@/lib/constants";
 import type { Product } from "@/lib/types";
-import { formatPriceCents, getProductImageMeta } from "@/lib/utils";
+import {
+  formatPriceCents,
+  formatProductStatus,
+  getPrimaryProductImage,
+  getProductGalleryImages,
+  getProductImageMeta,
+} from "@/lib/utils";
 
 interface ProductCardProps {
   product: Product;
+  productNumber?: number;
   canManage: boolean;
+  fromMine?: boolean;
+  showBadges?: boolean;
+  showOwner?: boolean;
   onDelete: (product: Product) => void;
 }
 
-export function ProductCard({ product, canManage, onDelete }: ProductCardProps) {
-  const imageMeta = getProductImageMeta(product);
+export function ProductCard({
+  product,
+  productNumber,
+  canManage,
+  fromMine = false,
+  showBadges,
+  showOwner = false,
+  onDelete,
+}: ProductCardProps) {
+  const displayBadges = showBadges ?? fromMine;
+  const qs = fromMine ? "?from=mine" : "";
+  const galleryImages = getProductGalleryImages(product);
+  const primaryImage = getPrimaryProductImage(product);
+  const imageMeta = getProductImageMeta(primaryImage ?? product);
   const isOutOfStock = product.stock <= 0;
   const isLowStock = product.stock > 0 && product.stock <= LOW_STOCK_THRESHOLD;
 
@@ -23,7 +45,7 @@ export function ProductCard({ product, canManage, onDelete }: ProductCardProps) 
     <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xs transition-colors hover:border-primary/40">
       {/* Image area */}
       <Link
-        href={`/products/${product.id}`}
+        href={`/products/${product.id}${qs}`}
         className="relative block aspect-[4/3] w-full overflow-hidden bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         aria-label={`View ${product.name}`}
       >
@@ -41,27 +63,50 @@ export function ProductCard({ product, canManage, onDelete }: ProductCardProps) 
           </div>
         )}
 
-        {/* Top badges */}
-        <div className="absolute left-3 right-3 top-3 flex items-start justify-between gap-2">
-          <Badge
-            variant={
-              product.status === "active"
-                ? "success"
-                : product.status === "draft"
-                  ? "warning"
-                  : "secondary"
-            }
-            className="capitalize shadow-xs"
-          >
-            {product.status}
-          </Badge>
-          {imageMeta.isEnhanced ? (
-            <Badge variant="studio" className="shadow-xs">
-              <Sparkles className="h-3 w-3" aria-hidden="true" />
-              AI enhanced
+        {/* Top badges (shown in My products and Admin catalogue view) */}
+        {displayBadges ? (
+          <div className="absolute left-3 right-3 top-3 flex items-start justify-between gap-2">
+            <Badge
+              variant={
+                product.status === "active"
+                  ? "success"
+                  : product.status === "non_active"
+                    ? "warning"
+                    : "secondary"
+              }
+              className="shadow-xs"
+            >
+              {formatProductStatus(product.status)}
             </Badge>
-          ) : null}
-        </div>
+            {imageMeta.isEnhanced ? (
+              <Badge variant="studio" className="shadow-xs">
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                AI enhanced
+              </Badge>
+            ) : null}
+          </div>
+        ) : null}
+
+        {/* Natural product sequence number */}
+        {typeof productNumber === "number" ? (
+          <Badge
+            variant="secondary"
+            className="absolute bottom-2.5 left-2.5 bg-slate-950/75 text-white tabular-nums shadow-xs backdrop-blur-xs"
+          >
+            #{productNumber}
+          </Badge>
+        ) : null}
+
+        {/* Multi-image gallery count badge */}
+        {galleryImages.length > 1 ? (
+          <Badge
+            variant="secondary"
+            className="absolute bottom-2.5 right-2.5 bg-slate-950/75 text-white shadow-xs backdrop-blur-xs"
+          >
+            <Images className="h-3 w-3" aria-hidden="true" />
+            1/{galleryImages.length}
+          </Badge>
+        ) : null}
       </Link>
 
       {/* Body */}
@@ -70,7 +115,7 @@ export function ProductCard({ product, canManage, onDelete }: ProductCardProps) 
           <div className="min-w-0">
             <p className="truncate text-xs text-muted-foreground">{product.category}</p>
             <Link
-              href={`/products/${product.id}`}
+              href={`/products/${product.id}${qs}`}
               className="mt-0.5 block truncate font-display text-base font-semibold text-foreground hover:text-primary focus-visible:outline-none focus-visible:underline"
             >
               {product.name}
@@ -80,6 +125,21 @@ export function ProductCard({ product, canManage, onDelete }: ProductCardProps) 
             {formatPriceCents(product.priceCents)}
           </p>
         </div>
+
+        {(product.gender || product.material) ? (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            {product.gender ? (
+              <Badge variant="outline" className="text-[11px]">
+                {product.gender}
+              </Badge>
+            ) : null}
+            {product.material ? (
+              <Badge variant="secondary" className="max-w-[140px] truncate text-[11px]">
+                {product.material}
+              </Badge>
+            ) : null}
+          </div>
+        ) : null}
 
         <p className="mt-2 line-clamp-2 min-h-[2.5rem] text-xs leading-relaxed text-muted-foreground">
           {product.description || "No description provided yet."}
@@ -101,6 +161,18 @@ export function ProductCard({ product, canManage, onDelete }: ProductCardProps) 
                 : `${product.stock} in stock`}
           </Badge>
         </div>
+
+        {/* Owner info (shown to Admin on main catalogue) */}
+        {showOwner ? (
+          <div className="mt-2.5 rounded-lg border border-border/70 bg-muted/40 px-2.5 py-1.5 text-[11px]">
+            <p className="truncate font-medium text-foreground">
+              {product.ownerName || "Deleted user"}
+            </p>
+            {product.ownerEmail ? (
+              <p className="truncate text-muted-foreground">{product.ownerEmail}</p>
+            ) : null}
+          </div>
+        ) : null}
 
         {/* Translation pills */}
         <div className="mt-2.5 flex min-h-[1.5rem] flex-wrap items-center gap-1">
@@ -125,7 +197,7 @@ export function ProductCard({ product, canManage, onDelete }: ProductCardProps) 
         {/* Quick actions */}
         <div className="mt-4 flex items-center gap-2 pt-1">
           <Button variant="outline" size="sm" asChild className="flex-1">
-            <Link href={`/products/${product.id}`}>
+            <Link href={`/products/${product.id}${qs}`}>
               <Eye className="h-3.5 w-3.5" aria-hidden="true" />
               View
             </Link>
@@ -133,7 +205,7 @@ export function ProductCard({ product, canManage, onDelete }: ProductCardProps) 
           {canManage ? (
             <>
               <Button variant="secondary" size="sm" asChild className="flex-1">
-                <Link href={`/products/${product.id}/edit`}>
+                <Link href={`/products/${product.id}/edit${qs}`}>
                   <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
                   Edit
                 </Link>

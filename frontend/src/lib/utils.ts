@@ -4,6 +4,7 @@ import { API_BASE_URL, LANGUAGE_MAP } from "./constants";
 import type {
   Product,
   ProductImageDraft,
+  ProductImageItem,
   TranslationLanguageCode,
   User,
 } from "./types";
@@ -13,7 +14,7 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 /**
- * Formats non-negative integer cents cleanly as USD without floating-point errors.
+ * Formats non-negative integer paise cleanly as INR (₹) without floating-point errors.
  */
 export function formatPriceCents(priceCents: number | null | undefined): string {
   const safeCents =
@@ -22,46 +23,46 @@ export function formatPriceCents(priceCents: number | null | undefined): string 
       : 0;
   const isNegative = safeCents < 0;
   const absCents = Math.abs(safeCents);
-  const dollars = Math.floor(absCents / 100);
-  const cents = absCents % 100;
-  const formattedDollars = new Intl.NumberFormat("en-US", {
+  const rupees = Math.floor(absCents / 100);
+  const paise = absCents % 100;
+  const formattedRupees = new Intl.NumberFormat("en-IN", {
     maximumFractionDigits: 0,
-  }).format(dollars);
-  const formattedCents = String(cents).padStart(2, "0");
-  return `${isNegative ? "-" : ""}$${formattedDollars}.${formattedCents}`;
+  }).format(rupees);
+  const formattedPaise = String(paise).padStart(2, "0");
+  return `${isNegative ? "-" : ""}₹${formattedRupees}.${formattedPaise}`;
 }
 
 export function formatNumber(value: number | null | undefined): string {
   if (typeof value !== "number" || !Number.isFinite(value)) return "0";
-  return new Intl.NumberFormat("en-US").format(value);
+  return new Intl.NumberFormat("en-IN").format(value);
 }
 
 /**
- * Converts integer cents into an editable decimal string (e.g. 1999 -> "19.99").
+ * Converts integer paise into an editable decimal string (e.g. 149900 -> "1499.00").
  */
 export function priceCentsToInputString(priceCents: number | null | undefined): string {
   if (typeof priceCents !== "number" || !Number.isFinite(priceCents)) return "0.00";
   const abs = Math.abs(Math.round(priceCents));
-  const dollars = Math.floor(abs / 100);
-  const cents = String(abs % 100).padStart(2, "0");
-  return `${priceCents < 0 ? "-" : ""}${dollars}.${cents}`;
+  const rupees = Math.floor(abs / 100);
+  const paise = String(abs % 100).padStart(2, "0");
+  return `${priceCents < 0 ? "-" : ""}${rupees}.${paise}`;
 }
 
 /**
- * Strictly parses a decimal price string (e.g. "29.95", "100", "12.5") into integer cents
- * using string arithmetic so float imprecision (e.g. 19.99 * 100 = 1998.9999999999998) never occurs.
+ * Strictly parses a decimal INR price string (e.g. "1,499.00", "₹499", "12.5") into integer paise
+ * using string arithmetic so float imprecision never occurs.
  * Returns null if invalid or negative.
  */
 export function parsePriceToCents(raw: string): number | null {
-  const cleaned = raw.trim().replace(/[$,\s]/g, "");
+  const cleaned = raw.trim().replace(/[₹$,\s]/g, "");
   if (!cleaned) return null;
   const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(cleaned);
   if (!match) return null;
-  const dollars = Number.parseInt(match[1], 10);
+  const rupees = Number.parseInt(match[1], 10);
   const fracPart = (match[2] ?? "").padEnd(2, "0");
-  const cents = Number.parseInt(fracPart, 10);
-  if (!Number.isSafeInteger(dollars) || !Number.isSafeInteger(cents)) return null;
-  const total = dollars * 100 + cents;
+  const paise = Number.parseInt(fracPart, 10);
+  if (!Number.isSafeInteger(rupees) || !Number.isSafeInteger(paise)) return null;
+  const total = rupees * 100 + paise;
   if (!Number.isSafeInteger(total) || total < 0) return null;
   return total;
 }
@@ -142,6 +143,74 @@ export function emptyProductImageDraft(): ProductImageDraft {
   };
 }
 
+export function getProductGalleryImages(
+  product: Partial<Product> | null | undefined
+): ProductImageItem[] {
+  if (!product) return [];
+  const rawImages = Array.isArray(product.images)
+    ? product.images.filter((img) => Boolean(img?.imageUrl))
+    : [];
+
+  if (rawImages.length > 0) {
+    let foundPrimary = false;
+    const normalized = rawImages.map((img, idx) => {
+      const isPrimary = Boolean(img.isPrimary) && !foundPrimary;
+      if (isPrimary) foundPrimary = true;
+      return {
+        id: img.id || `img-${idx}`,
+        imageUrl: img.imageUrl ?? null,
+        imageStorageKey: img.imageStorageKey ?? null,
+        imageStorageProvider: img.imageStorageProvider ?? null,
+        originalImageUrl: img.originalImageUrl ?? img.imageUrl ?? null,
+        originalImageStorageKey:
+          img.originalImageStorageKey ?? img.imageStorageKey ?? null,
+        originalImageStorageProvider:
+          img.originalImageStorageProvider ?? img.imageStorageProvider ?? null,
+        imageIsEnhanced: Boolean(img.imageIsEnhanced),
+        imagePreset: img.imagePreset ?? null,
+        imageModel: img.imageModel ?? null,
+        isPrimary,
+      };
+    });
+    if (!foundPrimary && normalized.length > 0) {
+      normalized[0] = { ...normalized[0], isPrimary: true };
+    }
+    return normalized;
+  }
+
+  if (product.imageUrl) {
+    return [
+      {
+        id: "legacy-0",
+        imageUrl: product.imageUrl,
+        imageStorageKey: product.imageStorageKey ?? null,
+        imageStorageProvider: product.imageStorageProvider ?? null,
+        originalImageUrl: product.originalImageUrl ?? product.imageUrl,
+        originalImageStorageKey:
+          product.originalImageStorageKey ?? product.imageStorageKey ?? null,
+        originalImageStorageProvider:
+          product.originalImageStorageProvider ??
+          product.imageStorageProvider ??
+          null,
+        imageIsEnhanced: Boolean(product.imageIsEnhanced),
+        imagePreset: product.imagePreset ?? null,
+        imageModel: product.imageModel ?? null,
+        isPrimary: true,
+      },
+    ];
+  }
+
+  return [];
+}
+
+export function getPrimaryProductImage(
+  product: Partial<Product> | null | undefined
+): ProductImageItem | null {
+  const gallery = getProductGalleryImages(product);
+  if (gallery.length === 0) return null;
+  return gallery.find((img) => img.isPrimary) ?? gallery[0];
+}
+
 export function getEntityId(entity: { id?: string } | null | undefined): string {
   return entity?.id ?? "";
 }
@@ -154,6 +223,13 @@ export function getLanguageLabel(code: string): string {
 export function getLanguageNativeLabel(code: string): string {
   const info = LANGUAGE_MAP.get(code as TranslationLanguageCode);
   return info ? `${info.name} (${info.nativeName})` : code.toUpperCase();
+}
+
+export function formatProductStatus(status: string): string {
+  if (status === "active") return "Active";
+  if (status === "non_active" || status === "draft") return "Non active";
+  if (status === "archived") return "Archive";
+  return status;
 }
 
 export function formatDate(value: string | null | undefined): string {

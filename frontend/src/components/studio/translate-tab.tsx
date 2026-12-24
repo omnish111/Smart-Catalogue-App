@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { Check, Globe, Languages, Loader2, Trash2 } from "lucide-react";
+import { FormattedDescription } from "@/components/formatted-description";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -24,6 +25,7 @@ interface TranslateTabProps {
   productName: string;
   description: string;
   translations: ProductTranslation[];
+  readOnly?: boolean;
   onTranslationsUpdated: (next: ProductTranslation[], updatedProduct?: Product) => void;
 }
 
@@ -32,6 +34,7 @@ export function TranslateTab({
   productName,
   description,
   translations,
+  readOnly = false,
   onTranslationsUpdated,
 }: TranslateTabProps) {
   const [targetLang, setTargetLang] = React.useState<TranslationLanguageCode>("gu");
@@ -226,26 +229,26 @@ export function TranslateTab({
           ) : null}
           <div className="space-y-0.5">
             <p className="text-xs font-medium text-muted-foreground">Description</p>
-            <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
-              {preview.translatedDescription}
-            </p>
+            <FormattedDescription text={preview.translatedDescription} />
           </div>
           <div className="flex items-center gap-2 pt-1">
-            <Button
-              variant="default"
-              size="sm"
-              onClick={() => void handleSaveTranslation()}
-              disabled={isSaving}
-            >
-              {isSaving ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <Check className="h-3.5 w-3.5" aria-hidden="true" />
-              )}
-              {productId ? "Save translation to product" : "Queue translation"}
-            </Button>
+            {!readOnly ? (
+              <Button
+                variant="default"
+                size="sm"
+                onClick={() => void handleSaveTranslation()}
+                disabled={isSaving}
+              >
+                {isSaving ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                {productId ? "Save translation to product" : "Queue translation"}
+              </Button>
+            ) : null}
             <Button variant="ghost" size="sm" onClick={() => setPreview(null)}>
-              Discard
+              {readOnly ? "Clear preview" : "Discard"}
             </Button>
           </div>
         </div>
@@ -291,20 +294,22 @@ export function TranslateTab({
                       {tr.description}
                     </p>
                   </div>
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => void handleDeleteTranslation(tr.languageCode)}
-                    disabled={deletingLang === tr.languageCode}
-                    aria-label={`Delete ${tr.languageCode} translation`}
-                    className="shrink-0 text-muted-foreground hover:bg-red-50 hover:text-destructive dark:hover:bg-red-950/50"
-                  >
-                    {deletingLang === tr.languageCode ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    )}
-                  </Button>
+                  {!readOnly ? (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => void handleDeleteTranslation(tr.languageCode)}
+                      disabled={deletingLang === tr.languageCode}
+                      aria-label={`Delete ${tr.languageCode} translation`}
+                      className="shrink-0 text-muted-foreground hover:bg-red-50 hover:text-destructive dark:hover:bg-red-950/50"
+                    >
+                      {deletingLang === tr.languageCode ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      )}
+                    </Button>
+                  ) : null}
                 </div>
               </li>
             ))}

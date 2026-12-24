@@ -2,12 +2,13 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   LogOut,
   Menu,
   Package,
   PlusCircle,
+  ShoppingBag,
   User as UserIcon,
   Users,
   X,
@@ -39,13 +40,14 @@ interface NavItem {
 
 const NAV_ITEMS: NavItem[] = [
   { href: "/products", label: "Catalogue", icon: Package },
+  { href: "/products?mine=true", label: "My products", icon: ShoppingBag },
   { href: "/products/new", label: "New product", icon: PlusCircle },
   { href: "/users", label: "Users", icon: Users, adminOnly: true },
   { href: "/profile", label: "Profile", icon: UserIcon },
 ];
 
-function getPageTitle(pathname: string): string {
-  if (pathname === "/products") return "Catalogue";
+function getPageTitle(pathname: string, isMine: boolean): string {
+  if (pathname === "/products") return isMine ? "My products" : "Catalogue";
   if (pathname === "/products/new") return "New product";
   if (pathname.startsWith("/products/") && pathname.endsWith("/edit")) {
     return "Edit product";
@@ -58,9 +60,11 @@ function getPageTitle(pathname: string): string {
 
 function SidebarContent({
   pathname,
+  isMine,
   onNavigate,
 }: {
   pathname: string;
+  isMine: boolean;
   onNavigate?: () => void;
 }) {
   const { user, isAdmin, logout } = useAuth();
@@ -90,10 +94,7 @@ function SidebarContent({
         </div>
         <div className="min-w-0">
           <p className="truncate font-display text-sm font-semibold leading-tight text-foreground">
-            Atelier Catalogue
-          </p>
-          <p className="truncate text-[11px] text-muted-foreground">
-            Commerce admin
+            Smart Catalogue
           </p>
         </div>
       </div>
@@ -103,10 +104,13 @@ function SidebarContent({
         {visibleItems.map((item) => {
           const Icon = item.icon;
           const isActive =
-            item.href === "/products"
-              ? pathname === "/products" ||
-                (pathname.startsWith("/products/") && pathname !== "/products/new")
-              : pathname === item.href || pathname.startsWith(`${item.href}/`);
+            item.href === "/products?mine=true"
+              ? isMine
+              : item.href === "/products"
+                ? !isMine &&
+                  (pathname === "/products" ||
+                    (pathname.startsWith("/products/") && pathname !== "/products/new"))
+                : pathname === item.href || pathname.startsWith(`${item.href}/`);
 
           return (
             <Link
@@ -182,8 +186,14 @@ function SidebarContent({
   );
 }
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+function AppShellInner({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const isMine =
+    (pathname === "/products" && searchParams.get("mine") === "true") ||
+    (pathname.startsWith("/products/") &&
+      pathname !== "/products/new" &&
+      searchParams.get("from") === "mine");
   const router = useRouter();
   const { user, isLoading } = useAuth();
   const [mobileMenuPath, setMobileMenuPath] = React.useState<string | null>(null);
@@ -220,13 +230,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     );
   }
 
-  const pageTitle = getPageTitle(pathname);
+  const pageTitle = getPageTitle(pathname, isMine);
 
   return (
     <div className="flex min-h-screen bg-background text-foreground">
       {/* Desktop sidebar */}
       <aside className="hidden w-64 shrink-0 border-r border-sidebar-border lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col">
-        <SidebarContent pathname={pathname} />
+        <SidebarContent pathname={pathname} isMine={isMine} />
       </aside>
 
       {/* Mobile slide-over drawer */}
@@ -245,7 +255,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               <X className="h-4 w-4" />
             </button>
-            <SidebarContent pathname={pathname} onNavigate={() => setMobileMenuPath(null)} />
+            <SidebarContent pathname={pathname} isMine={isMine} onNavigate={() => setMobileMenuPath(null)} />
           </div>
         </div>
       ) : null}
@@ -283,5 +293,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </main>
       </div>
     </div>
+  );
+}
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  return (
+    <React.Suspense
+      fallback={<div className="min-h-screen bg-background" />}
+    >
+      <AppShellInner>{children}</AppShellInner>
+    </React.Suspense>
   );
 }

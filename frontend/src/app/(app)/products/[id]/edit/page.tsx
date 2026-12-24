@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { ArrowLeft, RefreshCw } from "lucide-react";
 import { ProductEditor } from "@/components/product-editor";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,10 @@ import type { Product } from "@/lib/types";
 
 export default function EditProductPage() {
   const params = useParams<{ id: string }>();
+  const searchParams = useSearchParams();
+  const fromMine = searchParams.get("from") === "mine";
+  const listHref = fromMine ? "/products?mine=true" : "/products";
+  const listLabel = fromMine ? "Back to my products" : "Back to catalogue";
   const id = params?.id ?? "";
   const [product, setProduct] = React.useState<Product | null>(null);
   const [isLoading, setIsLoading] = React.useState(true);
@@ -67,11 +71,11 @@ export default function EditProductPage() {
     return (
       <div className="space-y-4">
         <Link
-          href="/products"
+          href={listHref}
           className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Back to catalogue
+          {listLabel}
         </Link>
         <div className="flex justify-start py-2">
           <Button variant="outline" size="sm" onClick={retryLoad}>
@@ -83,5 +87,5 @@ export default function EditProductPage() {
     );
   }
 
-  return <ProductEditor mode="edit" initialProduct={product} />;
+  return <ProductEditor mode="edit" initialProduct={product} fromMine={fromMine} />;
 }

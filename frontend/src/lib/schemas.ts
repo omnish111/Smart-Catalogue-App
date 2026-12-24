@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_DESCRIPTION_LENGTH } from "./constants";
 import { parsePriceToCents } from "./utils";
 
 export const loginSchema = z.object({
@@ -84,23 +85,42 @@ export const productFormSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(2, "Product name must be at least 2 characters.")
-    .max(120, "Product name must be 120 characters or fewer."),
+    .refine((val) => val.length > 0, {
+      message: "Product name is required.",
+    })
+    .refine((val) => val.length >= 2, {
+      message: "Product name must be at least 2 characters.",
+    })
+    .refine((val) => val.length <= 120, {
+      message: "Product name must be 120 characters or fewer.",
+    }),
   sku: z
     .string()
     .trim()
     .max(64, "SKU must be 64 characters or fewer."),
+  gender: z
+    .string()
+    .trim()
+    .refine((val): boolean => val === "Male" || val === "Female", {
+      message: "Gender is required.",
+    }),
+  material: z
+    .string()
+    .trim()
+    .min(1, "Material is required.")
+    .max(100, "Material must be 100 characters or fewer."),
   category: z
     .string()
     .trim()
-    .min(2, "Category is required.")
-    .max(64, "Category must be 64 characters or fewer."),
+    .min(1, "Category is required.")
+    .max(100, "Category must be 100 characters or fewer."),
   price: z
     .string()
     .trim()
     .min(1, "Price is required.")
     .refine((val) => parsePriceToCents(val) !== null, {
-      message: "Enter a valid non-negative price with up to 2 decimals (e.g. 29.99).",
+      message:
+        "Enter a valid non-negative INR price with up to 2 decimals (e.g. 1499.00).",
     }),
   stock: z
     .string()
@@ -109,12 +129,15 @@ export const productFormSchema = z.object({
     .refine((val) => /^\d+$/.test(val), {
       message: "Stock must be a whole number (0 or greater).",
     }),
-  status: z.enum(["active", "draft", "archived"]),
+  status: z.enum(["active", "non_active", "archived"]),
   tagsInput: z.string().max(400, "Tags list is too long."),
   description: z
     .string()
     .trim()
     .min(1, "Description is required.")
-    .max(5000, "Description must be 5,000 characters or fewer."),
+    .max(
+      MAX_DESCRIPTION_LENGTH,
+      "Description must be 1,000 characters or fewer."
+    ),
 });
 export type ProductFormValues = z.infer<typeof productFormSchema>;

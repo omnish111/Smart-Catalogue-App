@@ -56,7 +56,7 @@ export const errorMiddleware: ErrorRequestHandler = (err, _req, res, _next) => {
       sendError(res, 413, {
         error: {
           code: 'FILE_TOO_LARGE',
-          message: 'Uploaded image exceeds the 5 MB size limit.',
+          message: 'Uploaded image exceeds the 10 MB size limit.',
           severity: 'error',
         },
       });

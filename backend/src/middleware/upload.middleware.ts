@@ -14,8 +14,8 @@ const imageUpload = multer({
     if (!isAllowedImageMimeType(file.mimetype)) {
       cb(
         AppError.badRequest(
-          'Unsupported image file type. Please upload a JPEG, PNG, or WebP image.',
-          { image: 'Only JPEG, PNG, and WebP files are allowed.' },
+          'Unsupported image file type. Please upload a JPG, JPEG, or PNG image.',
+          { image: 'Only JPG, JPEG, and PNG files are allowed.' },
           'INVALID_FILE_TYPE',
         ),
       );

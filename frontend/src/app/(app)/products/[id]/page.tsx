@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   Calendar,
@@ -17,8 +17,8 @@ import {
   Trash2,
   User as UserIcon,
 } from "lucide-react";
-import { BeforeAfterSlider } from "@/components/before-after-slider";
 import { ConfirmDeleteDialog } from "@/components/confirm-delete-dialog";
+import { FormattedDescription } from "@/components/formatted-description";
 import { useAuth } from "@/components/providers/auth-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,24 +30,40 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TranslateTab } from "@/components/studio/translate-tab";
 import { productsApi } from "@/lib/api";
-import { LOW_STOCK_THRESHOLD } from "@/lib/constants";
+import { LOW_STOCK_THRESHOLD, PRODUCT_STATUSES } from "@/lib/constants";
 import { notify } from "@/lib/notify";
-import type { Product, TranslationLanguageCode } from "@/lib/types";
+import type { Product, ProductStatus, TranslationLanguageCode } from "@/lib/types";
 import {
   canManageProduct,
   formatDateTime,
   formatPriceCents,
+  formatProductStatus,
   getEntityId,
   getLanguageNativeLabel,
+  getPrimaryProductImage,
+  getProductGalleryImages,
   getProductImageMeta,
+  resolveImageUrl,
 } from "@/lib/utils";
 
 export default function ProductDetailPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const fromMine = searchParams.get("from") === "mine";
+  const listHref = fromMine ? "/products?mine=true" : "/products";
+  const listLabel = fromMine ? "Back to my products" : "Back to catalogue";
+  const qs = fromMine ? "?from=mine" : "";
   const { user } = useAuth();
   const id = params?.id ?? "";
 
@@ -58,10 +74,11 @@ export default function ProductDetailPage() {
   const [activeLang, setActiveLang] = React.useState<"original" | TranslationLanguageCode>(
     "original"
   );
-  const [compareMode, setCompareMode] = React.useState(false);
+  const [activeImageId, setActiveImageId] = React.useState<string | null>(null);
   const [translateOpen, setTranslateOpen] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [isDeleting, setIsDeleting] = React.useState(false);
+  const [isUpdatingStatus, setIsUpdatingStatus] = React.useState(false);
   const tabRefs = React.useRef<Map<string, HTMLButtonElement>>(new Map());
 
   const [reloadTick, setReloadTick] = React.useState(0);
@@ -81,10 +98,8 @@ export default function ProductDetailPage() {
         if (!active) return;
         setProduct(res.product);
         setError(null);
-        const meta = getProductImageMeta(res.product);
-        if (meta.hasBeforeAfter) {
-          setCompareMode(true);
-        }
+        const primary = getPrimaryProductImage(res.product);
+        setActiveImageId(primary?.id ?? null);
       })
       .catch((err: unknown) => {
         if (!active) return;
@@ -101,6 +116,25 @@ export default function ProductDetailPage() {
     };
   }, [id, reloadTick]);
 
+  const handleStatusChange = async (nextStatus: ProductStatus) => {
+    if (!product || nextStatus === product.status) return;
+    setIsUpdatingStatus(true);
+    try {
+      const res = await productsApi.update(getEntityId(product), { status: nextStatus });
+      setProduct(res.product);
+      notify.success("Status updated", {
+        description:
+          nextStatus === "active"
+            ? "Product is now visible in the main catalogue."
+            : `Product moved to ${formatProductStatus(nextStatus)} and hidden from the main catalogue.`,
+      });
+    } catch {
+      // handled by api.ts toast
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  };
+
   const handleDelete = async () => {
     if (!product) return;
     setIsDeleting(true);
@@ -109,7 +143,7 @@ export default function ProductDetailPage() {
       notify.success("Product deleted", {
         description: `"${product.name}" has been removed.`,
       });
-      router.replace("/products");
+      router.replace(listHref);
     } catch {
       // handled by api.ts toast
     } finally {
@@ -138,11 +172,11 @@ export default function ProductDetailPage() {
     return (
       <div className="space-y-4">
         <Link
-          href="/products"
+          href={listHref}
           className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Back to catalogue
+          {listLabel}
         </Link>
         <div className="flex justify-start py-2">
           <Button variant="outline" size="sm" onClick={retryFetch}>
@@ -156,8 +190,13 @@ export default function ProductDetailPage() {
 
   const productId = getEntityId(product);
   const canManage = canManageProduct(user, product);
-  const imageMeta = getProductImageMeta(product);
-  const hasBeforeAfter = imageMeta.hasBeforeAfter;
+  const galleryImages = getProductGalleryImages(product);
+  const activeGalleryItem =
+    galleryImages.find((img) => img.id === activeImageId) ??
+    galleryImages.find((img) => img.isPrimary) ??
+    galleryImages[0] ??
+    null;
+  const imageMeta = getProductImageMeta(activeGalleryItem ?? product);
   const imageUrl = imageMeta.displayUrl;
   const isOut = product.stock <= 0;
   const isLow = product.stock > 0 && product.stock <= LOW_STOCK_THRESHOLD;
@@ -210,11 +249,11 @@ export default function ProductDetailPage() {
       {/* Header (fixed on desktop) */}
       <div className="flex shrink-0 flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <Link
-          href="/products"
+          href={listHref}
           className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          Back to catalogue
+          {listLabel}
         </Link>
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => setTranslateOpen(true)}>
@@ -224,7 +263,7 @@ export default function ProductDetailPage() {
           {canManage ? (
             <>
               <Button variant="default" size="sm" asChild>
-                <Link href={`/products/${productId}/edit`}>
+                <Link href={`/products/${productId}/edit${qs}`}>
                   <Edit3 className="h-4 w-4" aria-hidden="true" />
                   Edit product
                 </Link>
@@ -245,24 +284,16 @@ export default function ProductDetailPage() {
       {/* Main Content */}
       <div className="grid grid-cols-1 items-start gap-6 lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:items-stretch">
         {/* Media Column (fixed on desktop while only right details panel scrolls) */}
-        <div className="space-y-3 lg:col-span-6 lg:min-h-0 lg:overflow-hidden">
+        <div className="space-y-3 lg:col-span-6 lg:min-h-0 lg:overflow-y-auto lg:pr-1">
           <Card className="overflow-hidden p-3 sm:p-4">
-            {hasBeforeAfter && compareMode && imageMeta.originalUrl && imageMeta.displayUrl ? (
-              <BeforeAfterSlider
-                beforeUrl={imageMeta.originalUrl}
-                afterUrl={imageMeta.displayUrl}
-                beforeLabel="Original"
-                afterLabel="AI Enhanced"
-                alt={product.name}
-              />
-            ) : imageUrl ? (
+            {imageUrl ? (
               <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl border border-border bg-muted">
                 <img
                   src={imageUrl}
                   alt={product.name}
                   className="h-full w-full object-contain bg-muted/60"
                 />
-                {imageMeta.isEnhanced ? (
+                {fromMine && imageMeta.isEnhanced ? (
                   <Badge variant="studio" className="absolute right-3 top-3 shadow-xs">
                     <Sparkles className="h-3 w-3" aria-hidden="true" />
                     AI enhanced
@@ -276,42 +307,54 @@ export default function ProductDetailPage() {
               </div>
             )}
 
-            {hasBeforeAfter ? (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs text-muted-foreground">
-                  {imageMeta.preset
-                    ? `Preset: ${String(imageMeta.preset).replace(/_/g, " ")}`
-                    : "AI-enhanced comparison available"}
-                </span>
-                <div
-                  role="group"
-                  aria-label="Image view mode"
-                  className="inline-flex items-center rounded-lg border border-border bg-muted/60 p-0.5"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setCompareMode(true)}
-                    aria-pressed={compareMode}
-                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                      compareMode
-                        ? "bg-card text-foreground shadow-2xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    Before / After
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCompareMode(false)}
-                    aria-pressed={!compareMode}
-                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer ${
-                      !compareMode
-                        ? "bg-card text-foreground shadow-2xs"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    Final only
-                  </button>
+            {/* Multi-image gallery thumbnail strip */}
+            {galleryImages.length > 1 ? (
+              <div className="mt-4 space-y-2 border-t border-border pt-3">
+                <div className="flex items-center justify-between text-xs text-muted-foreground">
+                  <span>Product gallery ({galleryImages.length} images)</span>
+                </div>
+                <div className="grid grid-cols-5 gap-2">
+                  {galleryImages.map((img, idx) => {
+                    const thumbUrl = resolveImageUrl(img.imageUrl);
+                    const isSelected = activeGalleryItem?.id === img.id;
+                    return (
+                      <button
+                        key={img.id}
+                        type="button"
+                        onClick={() => {
+                          setActiveImageId(img.id);
+                        }}
+                        aria-label={`View gallery image ${idx + 1}${img.isPrimary ? " (Primary)" : ""}`}
+                        aria-pressed={isSelected}
+                        className={`relative aspect-square overflow-hidden rounded-lg border bg-muted transition-colors cursor-pointer ${
+                          isSelected
+                            ? "border-primary ring-2 ring-primary/30"
+                            : "border-border hover:border-primary/50"
+                        }`}
+                      >
+                        {thumbUrl ? (
+                          <img
+                            src={thumbUrl}
+                            alt={`${product.name} ${idx + 1}`}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : null}
+                        {img.isPrimary ? (
+                          <span className="pointer-events-none absolute bottom-0.5 left-0.5 rounded bg-slate-950/80 px-1 py-0.5 text-[9px] font-medium text-white">
+                            Primary
+                          </span>
+                        ) : null}
+                        {img.imageIsEnhanced ? (
+                          <span
+                            title="AI enhanced"
+                            className="pointer-events-none absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-teal-600 text-white"
+                          >
+                            <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
+                          </span>
+                        ) : null}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             ) : null}
@@ -323,18 +366,45 @@ export default function ProductDetailPage() {
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center gap-2">
               <Badge variant="outline">{product.category}</Badge>
-              <Badge
-                variant={
-                  product.status === "active"
-                    ? "success"
-                    : product.status === "draft"
-                      ? "warning"
-                      : "secondary"
-                }
-                className="capitalize"
-              >
-                {product.status}
-              </Badge>
+              {product.gender ? (
+                <Badge variant="outline">{product.gender}</Badge>
+              ) : null}
+              {product.material ? (
+                <Badge variant="secondary">{product.material}</Badge>
+              ) : null}
+              {canManage ? (
+                <Select
+                  value={product.status}
+                  onValueChange={(val) => void handleStatusChange(val as ProductStatus)}
+                  disabled={isUpdatingStatus}
+                >
+                  <SelectTrigger
+                    aria-label="Change product status"
+                    className="h-7 w-[128px] rounded-full px-2.5 text-xs font-medium"
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PRODUCT_STATUSES.map((s) => (
+                      <SelectItem key={s.value} value={s.value}>
+                        {s.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <Badge
+                  variant={
+                    product.status === "active"
+                      ? "success"
+                      : product.status === "non_active"
+                        ? "warning"
+                        : "secondary"
+                  }
+                >
+                  {formatProductStatus(product.status)}
+                </Badge>
+              )}
               <Badge
                 variant={isOut ? "destructive" : isLow ? "warning" : "secondary"}
                 className="tabular-nums"
@@ -411,9 +481,7 @@ export default function ProductDetailPage() {
                 className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {displayDescription ? (
-                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
-                    {displayDescription}
-                  </p>
+                  <FormattedDescription text={displayDescription} />
                 ) : (
                   <p className="text-sm italic text-muted-foreground">
                     No description added yet.
@@ -442,6 +510,24 @@ export default function ProductDetailPage() {
             <CardContent>
               <dl className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
                 <div>
+                  <dt className="text-xs text-muted-foreground">Gender</dt>
+                  <dd className="mt-0.5 font-medium text-foreground">
+                    {product.gender || "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Materials</dt>
+                  <dd className="mt-0.5 font-medium text-foreground">
+                    {product.material || "—"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Category</dt>
+                  <dd className="mt-0.5 font-medium text-foreground">
+                    {product.category || "—"}
+                  </dd>
+                </div>
+                <div>
                   <dt className="text-xs text-muted-foreground">SKU</dt>
                   <dd className="mt-0.5 font-medium text-foreground">
                     {product.sku || "—"}
@@ -450,7 +536,15 @@ export default function ProductDetailPage() {
                 <div>
                   <dt className="text-xs text-muted-foreground">Storage provider</dt>
                   <dd className="mt-0.5 font-medium capitalize text-foreground">
-                    {product.imageStorageProvider ?? "None"}
+                    {activeGalleryItem?.imageStorageProvider ??
+                      product.imageStorageProvider ??
+                      "None"}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted-foreground">Images</dt>
+                  <dd className="mt-0.5 font-medium text-foreground">
+                    {galleryImages.length}
                   </dd>
                 </div>
                 <div>
@@ -496,6 +590,7 @@ export default function ProductDetailPage() {
             productName={product.name}
             description={product.description}
             translations={product.translations ?? []}
+            readOnly={!canManage}
             onTranslationsUpdated={(next, updatedProduct) => {
               if (updatedProduct) {
                 setProduct(updatedProduct);

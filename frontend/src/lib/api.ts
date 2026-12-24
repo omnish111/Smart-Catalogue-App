@@ -2,8 +2,6 @@ import { API_BASE_URL } from "./constants";
 import { notify } from "./notify";
 import type {
   ApiErrorEnvelope,
-  CopyLength,
-  CopyTone,
   EnhanceImageResponse,
   EnhancePreset,
   ErrorSeverity,
@@ -11,6 +9,8 @@ import type {
   HealthResponse,
   ImageStorageProvider,
   Product,
+  ProductGender,
+  ProductImageItem,
   ProductSort,
   ProductStatus,
   ProductsListResponse,
@@ -264,21 +264,24 @@ export const usersApi = {
 export interface ProductWritePayload {
   name: string;
   sku?: string | null;
+  gender: ProductGender;
+  material: string;
   category: string;
   description: string;
   priceCents: number;
   stock: number;
   status: ProductStatus;
   tags: string[];
-  imageUrl: string | null;
-  imageStorageKey: string | null;
-  imageStorageProvider: ImageStorageProvider | null;
-  originalImageUrl: string | null;
-  originalImageStorageKey: string | null;
-  originalImageStorageProvider: ImageStorageProvider | null;
-  imageIsEnhanced: boolean;
-  imagePreset: string | null;
-  imageModel: string | null;
+  images: ProductImageItem[];
+  imageUrl?: string | null;
+  imageStorageKey?: string | null;
+  imageStorageProvider?: ImageStorageProvider | null;
+  originalImageUrl?: string | null;
+  originalImageStorageKey?: string | null;
+  originalImageStorageProvider?: ImageStorageProvider | null;
+  imageIsEnhanced?: boolean;
+  imagePreset?: string | null;
+  imageModel?: string | null;
 }
 
 export const productsApi = {
@@ -286,7 +289,10 @@ export const productsApi = {
     params: {
       search?: string;
       category?: string;
+      gender?: ProductGender | "";
       status?: ProductStatus | "";
+      ownerId?: string;
+      mine?: boolean;
       sort?: ProductSort;
       page?: number;
       limit?: number;
@@ -296,7 +302,10 @@ export const productsApi = {
     const qs = toQueryString({
       search: params.search,
       category: params.category,
+      gender: params.gender,
       status: params.status,
+      ownerId: params.ownerId,
+      mine: params.mine ? "true" : undefined,
       sort: params.sort ?? "newest",
       page: params.page ?? 1,
       limit: params.limit ?? 12,
@@ -373,7 +382,7 @@ export const productsApi = {
 export const integrationsApi = {
   enhanceImageFile(params: {
     file: File;
-    preset: EnhancePreset;
+    preset?: EnhancePreset | null;
     prompt?: string;
     productName?: string;
     category?: string;
@@ -381,7 +390,7 @@ export const integrationsApi = {
     const formData = new FormData();
     formData.append("image", params.file);
     formData.append("mode", "enhance");
-    formData.append("preset", params.preset);
+    if (params.preset) formData.append("preset", params.preset);
     if (params.prompt) formData.append("prompt", params.prompt);
     if (params.productName) formData.append("productName", params.productName);
     if (params.category) formData.append("category", params.category);
@@ -393,31 +402,36 @@ export const integrationsApi = {
     });
   },
   enhanceImageJson(input: {
-    mode: "enhance" | "generate";
+    mode: "enhance";
     imageUrl?: string | null;
-    preset?: EnhancePreset;
+    preset?: EnhancePreset | null;
     prompt?: string;
     productName?: string;
     category?: string;
   }) {
+    const { preset, ...rest } = input;
+    const body = preset ? { ...rest, preset } : rest;
     return apiRequest<EnhanceImageResponse>("/api/integrations/enhance-image", {
       method: "POST",
-      body: input,
+      body,
     });
   },
   generateDescription(input: {
-    name: string;
+    name?: string;
+    gender?: ProductGender;
+    material?: string;
     category?: string;
+    imageUrl?: string;
     keyFeatures?: string;
-    tone?: CopyTone;
-    length?: CopyLength;
-    language?: TranslationLanguageCode;
   }) {
     return apiRequest<GenerateDescriptionResponse>(
       "/api/integrations/generate-description",
       {
         method: "POST",
-        body: input,
+        body: {
+          ...input,
+          language: "en",
+        },
       }
     );
   },

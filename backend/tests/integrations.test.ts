@@ -29,6 +29,11 @@ const TINY_PNG = Buffer.from(
   'hex',
 );
 
+const TINY_JPG = Buffer.concat([
+  Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]),
+  Buffer.from('JFIF\0\x01\x01\x00\x00\x01\x00\x01\x00\x00', 'binary'),
+]);
+
 async function loginUser() {
   const email = `int-${Date.now()}-${Math.random()}@example.com`;
   const password = 'Password123!';
@@ -39,9 +44,12 @@ async function loginUser() {
   return agent;
 }
 
-describe('Third-Party Integrations (Gemini Image, Gemini Text, Azure Translator v3, ImageKit)', () => {
+describe('Third-Party Integrations (Cloudflare Workers AI Image, Gemini Text, Azure Translator v3, ImageKit)', () => {
   afterEach(() => {
     delete process.env.GEMINI_API_KEY;
+    delete process.env.CLOUDFLARE_ACCOUNT_ID;
+    delete process.env.CLOUDFLARE_API_TOKEN;
+    delete process.env.CLOUDFLARE_IMAGE_MODEL;
     delete process.env.AZURE_TRANSLATOR_KEY;
     delete process.env.AZURE_TRANSLATOR_REGION;
     delete process.env.AZURE_TRANSLATOR_ENDPOINT;
@@ -56,20 +64,19 @@ describe('Third-Party Integrations (Gemini Image, Gemini Text, Azure Translator 
   it('returns 503 warnings naming missing env vars when credentials are unset', async () => {
     const agent = await loginUser();
 
-    const imgRes = await agent.post('/api/integrations/enhance-image').send({
-      mode: 'generate',
-      productName: 'Minimalist Vase',
-    });
+    const imgRes = await agent
+      .post('/api/integrations/enhance-image')
+      .attach('image', TINY_PNG, { filename: 'product.png', contentType: 'image/png' });
     expect(imgRes.status).toBe(503);
     expect(imgRes.body.error.severity).toBe('warning');
-    expect(imgRes.body.error.message).toContain('GEMINI_API_KEY');
+    expect(imgRes.body.error.message).toBe('Failed to enhance image. Service is not configured.');
 
     const txtRes = await agent.post('/api/integrations/generate-description').send({
-      name: 'Minimalist Vase',
+      name: 'Cotton Kurta',
     });
     expect(txtRes.status).toBe(503);
     expect(txtRes.body.error.severity).toBe('warning');
-    expect(txtRes.body.error.message).toContain('GEMINI_API_KEY');
+    expect(txtRes.body.error.message).toBe('Failed to generate description. Service is not configured.');
 
     const trRes = await agent.post('/api/integrations/translate').send({
       text: 'Hello world',
@@ -88,7 +95,7 @@ describe('Third-Party Integrations (Gemini Image, Gemini Text, Azure Translator 
     expect(ikRes.body.error.message).toContain('IMAGEKIT_PUBLIC_KEY');
   });
 
-  it('rejects unsupported translation languages with 400', async () => {
+  it('strictly allows only en, gu, hi, es, fr and rejects unsupported translation languages with 400', async () => {
     const agent = await loginUser();
 
     const badTarget = await agent.post('/api/integrations/translate').send({
@@ -105,64 +112,133 @@ describe('Third-Party Integrations (Gemini Image, Gemini Text, Azure Translator 
     expect(badSource.status).toBe(400);
 
     const badDescLang = await agent.post('/api/integrations/generate-description').send({
-      name: 'Kettle',
+      name: 'Cotton Shirt',
       language: 'pt',
     });
     expect(badDescLang.status).toBe(400);
-  });
 
-  it('enhances uploaded image and generates studio image with Gemini Image API', async () => {
-    process.env.GEMINI_API_KEY = 'fake-test-key';
-    const agent = await loginUser();
-
-    mockGenerateContent.mockResolvedValue({
-      candidates: [
-        {
-          content: {
-            parts: [
-              {
-                inlineData: {
-                  mimeType: 'image/png',
-                  data: TINY_PNG.toString('base64'),
-                },
-              },
-            ],
-          },
-        },
-      ],
+    process.env.AZURE_TRANSLATOR_KEY = 'fake-azure-key';
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      const target = new URL(String(url)).searchParams.get('to') ?? 'en';
+      return new Response(JSON.stringify([{ translations: [{ text: `ok-${target}`, to: target }] }]), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
     });
 
-    const enhRes = await agent
+    for (const lang of ['en', 'gu', 'hi', 'es', 'fr']) {
+      const okRes = await agent.post('/api/integrations/translate').send({
+        text: 'Cotton Shirt',
+        targetLang: lang,
+      });
+      expect(okRes.status, `Expected 200 for allowed language ${lang}`).toBe(200);
+      expect(okRes.body.targetLang).toBe(lang);
+    }
+    expect(fetchSpy).toHaveBeenCalledTimes(5);
+  });
+
+  it('enforces upload-only enhance-image with Cloudflare Workers AI, including empty-prompt and optional/null preset', async () => {
+    process.env.CLOUDFLARE_ACCOUNT_ID = 'fake-account-id';
+    process.env.CLOUDFLARE_API_TOKEN = 'fake-cf-token';
+    const agent = await loginUser();
+
+    // mode: 'generate' is rejected with 400
+    const genRejected = await agent.post('/api/integrations/enhance-image').send({
+      mode: 'generate',
+      productName: 'Cotton Kurta',
+      category: 'Shirt',
+      preset: 'studio_lighting',
+    });
+    expect(genRejected.status).toBe(400);
+
+    // Missing image (no req.file and no imageUrl) returns 400 "Please upload image"
+    const missingImg = await agent.post('/api/integrations/enhance-image').send({
+      preset: 'studio_lighting',
+      prompt: 'Soft natural studio lighting',
+    });
+    expect(missingImg.status).toBe(400);
+    expect(missingImg.body.error.message).toContain('Please upload image');
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      new Response(
+        JSON.stringify({
+          success: true,
+          result: { image: TINY_JPG.toString('base64') },
+          errors: [],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    // Works with preset selected
+    const withPreset = await agent
       .post('/api/integrations/enhance-image')
       .field('mode', 'enhance')
       .field('preset', 'clean_white_bg')
       .attach('image', TINY_PNG, { filename: 'product.png', contentType: 'image/png' });
 
-    expect(enhRes.status).toBe(200);
-    expect(enhRes.body).toMatchObject({
+    expect(withPreset.status).toBe(200);
+    expect(withPreset.body).toMatchObject({
       storageProvider: 'local',
       preset: 'clean_white_bg',
-      provider: 'gemini-image',
-      model: 'gemini-nano-banana-2.1',
+      provider: 'cloudflare-workers-ai',
+      model: '@cf/black-forest-labs/flux-2-klein-4b',
     });
-    expect(enhRes.body.originalUrl).toContain('/uploads/');
-    expect(enhRes.body.enhancedUrl).toContain('/uploads/');
-    expect(enhRes.body.storageKey).toBeTruthy();
-    expect(enhRes.body.enhancedStorageKey).toBeTruthy();
+    expect(withPreset.body.originalUrl).toContain('/uploads/');
+    expect(withPreset.body.enhancedUrl).toContain('/uploads/');
+    expect(withPreset.body.storageKey).toBeTruthy();
+    expect(withPreset.body.enhancedStorageKey).toBeTruthy();
 
-    const genRes = await agent.post('/api/integrations/enhance-image').send({
-      mode: 'generate',
-      productName: 'Oak Desk Clock',
-      category: 'Home',
-      preset: 'studio_lighting',
+    // Works with BOTH preset omitted AND prompt omitted (uses default baseline enhance prompt!)
+    const noPresetNoPrompt = await agent
+      .post('/api/integrations/enhance-image')
+      .attach('image', TINY_JPG, { filename: 'shirt.jpg', contentType: 'image/jpeg' });
+
+    expect(noPresetNoPrompt.status).toBe(200);
+    expect(noPresetNoPrompt.body.preset).toBeNull();
+    expect(noPresetNoPrompt.body.provider).toBe('cloudflare-workers-ai');
+    expect(noPresetNoPrompt.body.enhancedUrl).toContain('/uploads/');
+
+    // Works with preset explicitly null ("Select" active) + prompt via JSON + /uploads/ URL
+    const uploaded = await agent
+      .post('/api/products/upload-image')
+      .attach('image', TINY_PNG, { filename: 'base.png', contentType: 'image/png' });
+    expect(uploaded.status).toBe(200);
+
+    const nullPresetJson = await agent.post('/api/integrations/enhance-image').send({
+      imageUrl: uploaded.body.url,
+      preset: null,
+      prompt: 'True-to-life natural lighting',
     });
-    expect(genRes.status).toBe(200);
-    expect(genRes.body.originalUrl).toBeNull();
-    expect(genRes.body.enhancedUrl).toContain('/uploads/');
+    expect(nullPresetJson.status).toBe(200);
+    expect(nullPresetJson.body.preset).toBeNull();
+    expect(nullPresetJson.body.enhancedUrl).toContain('/uploads/');
+    expect(fetchSpy).toHaveBeenCalledTimes(3);
+
+    // Assert exact prompt sent in each of the 3 cases
+    const prompt1 = String((fetchSpy.mock.calls[0][1]?.body as FormData).get('prompt'));
+    const prompt2 = String((fetchSpy.mock.calls[1][1]?.body as FormData).get('prompt'));
+    const prompt3 = String((fetchSpy.mock.calls[2][1]?.body as FormData).get('prompt'));
+
+    // 1. Preset selected without prompt -> strictly follows clean_white_bg preset
+    expect(prompt1).toContain('STRICTLY remove the entire existing background');
+    expect(prompt1).toContain('#FFFFFF');
+
+    // 2. Neither preset nor prompt -> neutral enhance fallback only (no forced background preset)
+    expect(prompt2).toContain('Professionally enhance this product photograph');
+    expect(prompt2).not.toContain('#FFFFFF');
+    expect(prompt2).not.toContain('lifestyle scene');
+
+    // 3. No preset + custom prompt -> follows ONLY user prompt (no default preset injected)
+    expect(prompt3.startsWith('True-to-life natural lighting')).toBe(true);
+    expect(prompt3).not.toContain('STRICTLY');
+    expect(prompt3).not.toContain('#FFFFFF');
+    expect(prompt3).not.toContain('Professionally enhance');
   });
 
-  it('enhances a local /uploads/ image from disk and rejects /samples/ or SVG data URLs with 400 warning', async () => {
-    process.env.GEMINI_API_KEY = 'fake-test-key';
+  it('enhances a local /uploads/ image from disk via Cloudflare and rejects /samples/ or SVG data URLs with 400 warning', async () => {
+    process.env.CLOUDFLARE_ACCOUNT_ID = 'fake-account-id';
+    process.env.CLOUDFLARE_API_TOKEN = 'fake-cf-token';
     const agent = await loginUser();
 
     const uploaded = await agent
@@ -170,22 +246,16 @@ describe('Third-Party Integrations (Gemini Image, Gemini Text, Azure Translator 
       .attach('image', TINY_PNG, { filename: 'local-source.png', contentType: 'image/png' });
     expect(uploaded.status).toBe(200);
 
-    mockGenerateContent.mockResolvedValue({
-      candidates: [
-        {
-          content: {
-            parts: [
-              {
-                inlineData: {
-                  mimeType: 'image/png',
-                  data: TINY_PNG.toString('base64'),
-                },
-              },
-            ],
-          },
-        },
-      ],
-    });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          success: true,
+          result: { image: TINY_JPG.toString('base64') },
+          errors: [],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
 
     const localEnh = await agent.post('/api/integrations/enhance-image').send({
       mode: 'enhance',
@@ -195,11 +265,11 @@ describe('Third-Party Integrations (Gemini Image, Gemini Text, Azure Translator 
     expect(localEnh.status).toBe(200);
     expect(localEnh.body.enhancedUrl).toContain('/uploads/');
     expect(localEnh.body.originalUrl).toContain('/uploads/');
-    expect(localEnh.body.provider).toBe('gemini-image');
+    expect(localEnh.body.provider).toBe('cloudflare-workers-ai');
 
     const sampleReject = await agent.post('/api/integrations/enhance-image').send({
       mode: 'enhance',
-      imageUrl: '/samples/wireless-headphones.svg',
+      imageUrl: '/samples/cotton-shirt.svg',
       preset: 'studio_lighting',
     });
     expect(sampleReject.status).toBe(400);
@@ -216,32 +286,114 @@ describe('Third-Party Integrations (Gemini Image, Gemini Text, Azure Translator 
     expect(dataSvgReject.body.error.severity).toBe('warning');
   });
 
-  it('generates structured description and tags via Gemini Text API', async () => {
+  it('generates English description <= 1000 chars with garment context and gracefully skips SVG images', async () => {
     process.env.GEMINI_API_KEY = 'fake-test-key';
     const agent = await loginUser();
 
-    mockGenerateContent.mockResolvedValue({
+    mockGenerateContent.mockResolvedValueOnce({
       text: JSON.stringify({
-        description: 'A refined ceramic mug designed for unhurried mornings.',
-        suggestedTags: ['Ceramic', 'Mug', 'Minimalist', 'Kitchen'],
+        description: 'A breathable handwoven silk sari crafted for festive celebrations.',
+        suggestedTags: ['Silk', 'Sari', 'Festive', 'Ethnic Wear'],
       }),
     });
 
     const res = await agent.post('/api/integrations/generate-description').send({
-      name: 'Studio Ceramic Mug',
-      category: 'Kitchen',
-      tone: 'luxury',
-      length: 'short',
-      language: 'en',
+      name: 'Kanjeevaram Silk Sari',
+      gender: 'Female',
+      material: 'Silk',
+      category: 'Saris',
+      keyFeatures: 'Gold zari border, lightweight drape',
     });
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual({
-      description: 'A refined ceramic mug designed for unhurried mornings.',
-      suggestedTags: ['ceramic', 'mug', 'minimalist', 'kitchen'],
+      description: 'A breathable handwoven silk sari crafted for festive celebrations.',
+      suggestedTags: ['silk', 'sari', 'festive', 'ethnic wear'],
       model: 'gemini-3.8-flash',
       provider: 'gemini-text',
     });
+
+    // Prompt defaults to English, includes garment context, encourages original wording, and uses temperature for variety
+    const firstCallArg = mockGenerateContent.mock.calls[0][0];
+    const firstCallPrompt = JSON.stringify(firstCallArg);
+    expect(firstCallPrompt).toContain('English');
+    expect(firstCallPrompt).toContain('Female');
+    expect(firstCallPrompt).toContain('Silk');
+    expect(firstCallPrompt).toContain('ORIGINALITY & VARIETY');
+    expect(firstCallPrompt).not.toContain('STRICT OUTPUT STRUCTURE');
+    expect(firstCallArg.config?.temperature).toBe(0.9);
+
+    // Enforces <= 1000 characters even if Gemini returns > 1000 chars
+    const longText = 'Crafted from soft breathable cotton fabric for everyday comfort. '.repeat(25);
+    expect(longText.length).toBeGreaterThan(1000);
+    mockGenerateContent.mockResolvedValueOnce({
+      text: JSON.stringify({
+        description: longText,
+        suggestedTags: ['cotton'],
+      }),
+    });
+
+    const cappedRes = await agent.post('/api/integrations/generate-description').send({
+      name: 'Everyday Cotton T-shirt',
+      gender: 'Male',
+      material: 'Cotton',
+      category: 'T-shirt',
+    });
+    expect(cappedRes.status).toBe(200);
+    expect(cappedRes.body.description.length).toBeLessThanOrEqual(1000);
+    expect(cappedRes.body.description.length).toBeGreaterThan(0);
+
+    // Gracefully skips /samples/*.svg and data:image/svg+xml without crashing when garment text context exists
+    mockGenerateContent.mockResolvedValueOnce({
+      text: JSON.stringify({
+        description: 'Classic linen shirt tailored for warm weather.',
+        suggestedTags: ['linen', 'shirt'],
+      }),
+    });
+    const sampleSvgRes = await agent.post('/api/integrations/generate-description').send({
+      name: 'Classic Linen Shirt',
+      gender: 'Male',
+      material: 'Linen',
+      category: 'Shirt',
+      imageUrl: '/samples/linen-shirt.svg',
+    });
+    expect(sampleSvgRes.status).toBe(200);
+    expect(JSON.stringify(mockGenerateContent.mock.calls[2][0].contents)).not.toContain('inlineData');
+
+    mockGenerateContent.mockResolvedValueOnce({
+      text: JSON.stringify({
+        description: 'Soft cotton childwear set.',
+        suggestedTags: ['cotton', 'childwear'],
+      }),
+    });
+    const dataSvgRes = await agent.post('/api/integrations/generate-description').send({
+      name: 'Kids Cotton Set',
+      category: 'Childwear',
+      imageUrl: 'data:image/svg+xml;utf8,%3Csvg%3E%3C/svg%3E',
+    });
+    expect(dataSvgRes.status).toBe(200);
+    expect(JSON.stringify(mockGenerateContent.mock.calls[3][0].contents)).not.toContain('inlineData');
+
+    // Works with an uploaded raster image even when name is omitted
+    const uploaded = await agent
+      .post('/api/products/upload-image')
+      .attach('image', TINY_PNG, { filename: 'garment.png', contentType: 'image/png' });
+    expect(uploaded.status).toBe(200);
+
+    mockGenerateContent.mockResolvedValueOnce({
+      text: JSON.stringify({
+        description: 'Tailored cotton garment.',
+        suggestedTags: ['cotton'],
+      }),
+    });
+    const imageOnlyRes = await agent.post('/api/integrations/generate-description').send({
+      imageUrl: uploaded.body.url,
+    });
+    expect(imageOnlyRes.status).toBe(200);
+
+    // Rejects completely empty request with 400
+    const emptyRes = await agent.post('/api/integrations/generate-description').send({});
+    expect(emptyRes.status).toBe(400);
   });
 
   it('returns clear GEMINI_MODEL_NOT_FOUND error when a configured model returns 404', async () => {
@@ -255,25 +407,13 @@ describe('Third-Party Integrations (Gemini Image, Gemini Text, Azure Translator 
     mockGenerateContent.mockRejectedValue(notFoundErr);
 
     const res = await agent.post('/api/integrations/generate-description').send({
-      name: 'Studio Ceramic Mug',
+      name: 'Tailored Cotton Shirt',
     });
     expect(res.status).toBe(502);
     expect(res.body.error.code).toBe('GEMINI_MODEL_NOT_FOUND');
-    expect(res.body.error.message).toContain('gemini-1.5-flash');
-    expect(res.body.error.message).toContain('GEMINI_TEXT_MODEL');
-
-    process.env.GEMINI_IMAGE_MODEL = 'missing-image-model';
-    const imgRes = await agent.post('/api/integrations/enhance-image').send({
-      mode: 'generate',
-      productName: 'Studio Ceramic Mug',
-    });
-    expect(imgRes.status).toBe(502);
-    expect(imgRes.body.error.code).toBe('GEMINI_MODEL_NOT_FOUND');
-    expect(imgRes.body.error.message).toContain('missing-image-model');
-    expect(imgRes.body.error.message).toContain('GEMINI_IMAGE_MODEL');
+    expect(res.body.error.message).toBe('Failed to generate description.');
 
     delete process.env.GEMINI_TEXT_MODEL;
-    delete process.env.GEMINI_IMAGE_MODEL;
   });
 
   it('translates name and description via Azure Translator v3.0 POST with subscription headers', async () => {
@@ -284,16 +424,16 @@ describe('Third-Party Integrations (Gemini Image, Gemini Text, Azure Translator 
     const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(
         JSON.stringify([
-          { translations: [{ text: 'Taza de cerámica', to: 'es' }] },
-          { translations: [{ text: 'Hecha a mano.', to: 'es' }] },
+          { translations: [{ text: 'Camisa de lino', to: 'es' }] },
+          { translations: [{ text: 'Tejida a mano.', to: 'es' }] },
         ]),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       ),
     );
 
     const res = await agent.post('/api/integrations/translate').send({
-      name: 'Ceramic Mug',
-      description: 'Handcrafted.',
+      name: 'Linen Shirt',
+      description: 'Handwoven.',
       sourceLang: 'en',
       targetLang: 'es',
     });
@@ -303,8 +443,8 @@ describe('Third-Party Integrations (Gemini Image, Gemini Text, Azure Translator 
       sourceLang: 'en',
       targetLang: 'es',
       languageName: 'Spanish',
-      translatedName: 'Taza de cerámica',
-      translatedDescription: 'Hecha a mano.',
+      translatedName: 'Camisa de lino',
+      translatedDescription: 'Tejida a mano.',
       provider: 'azure-translator-v3',
     });
 
@@ -317,8 +457,8 @@ describe('Third-Party Integrations (Gemini Image, Gemini Text, Azure Translator 
     expect(headers['Ocp-Apim-Subscription-Key']).toBe('fake-azure-key');
     expect(headers['Ocp-Apim-Subscription-Region']).toBe('centralindia');
     expect(JSON.parse(String(init?.body))).toEqual([
-      { Text: 'Ceramic Mug' },
-      { Text: 'Handcrafted.' },
+      { Text: 'Linen Shirt' },
+      { Text: 'Handwoven.' },
     ]);
   });
 });

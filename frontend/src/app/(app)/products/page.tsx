@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -36,7 +37,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { productsApi } from "@/lib/api";
+import { productsApi, usersApi } from "@/lib/api";
 import {
   LOW_STOCK_THRESHOLD,
   PRODUCT_SORT_OPTIONS,
@@ -49,19 +50,27 @@ import type {
   ProductSort,
   ProductStats,
   ProductStatus,
+  User,
 } from "@/lib/types";
 import {
   canManageProduct,
   formatNumber,
   formatPriceCents,
+  formatProductStatus,
   getEntityId,
+  getPrimaryProductImage,
+  getProductGalleryImages,
   getProductImageMeta,
 } from "@/lib/utils";
 
 const ALL_VALUE = "__all__";
 
-export default function ProductsPage() {
-  const { user } = useAuth();
+function ProductsPageInner() {
+  const { user, isAdmin } = useAuth();
+  const searchParams = useSearchParams();
+  const isMine = searchParams.get("mine") === "true";
+  const showManagementUI = isMine || isAdmin;
+  const showAdminOwnerUI = isAdmin && !isMine;
 
   const [items, setItems] = React.useState<Product[]>([]);
   const [pagination, setPagination] = React.useState<Pagination>({
@@ -77,11 +86,13 @@ export default function ProductsPage() {
     translated: 0,
   });
   const [categories, setCategories] = React.useState<string[]>([]);
+  const [ownerOptions, setOwnerOptions] = React.useState<User[]>([]);
 
   const [searchInput, setSearchInput] = React.useState("");
   const [debouncedSearch, setDebouncedSearch] = React.useState("");
   const [categoryFilter, setCategoryFilter] = React.useState<string>("");
   const [statusFilter, setStatusFilter] = React.useState<ProductStatus | "">("");
+  const [ownerFilter, setOwnerFilter] = React.useState<string>("");
   const [sort, setSort] = React.useState<ProductSort>("newest");
   const [page, setPage] = React.useState(1);
   const [viewMode, setViewMode] = React.useState<"grid" | "table">("grid");
@@ -127,13 +138,33 @@ export default function ProductsPage() {
   }, [reloadTick]);
 
   React.useEffect(() => {
+    if (!showAdminOwnerUI) return;
+    let active = true;
+    usersApi
+      .list({ page: 1, limit: 100 }, true)
+      .then((res) => {
+        if (!active) return;
+        setOwnerOptions(res.items ?? []);
+      })
+      .catch(() => {
+        if (!active) return;
+        setOwnerOptions([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, [showAdminOwnerUI, reloadTick]);
+
+  React.useEffect(() => {
     let active = true;
     productsApi
       .list(
         {
           search: debouncedSearch,
           category: categoryFilter,
-          status: statusFilter,
+          status: showManagementUI ? statusFilter : "",
+          ownerId: showAdminOwnerUI ? ownerFilter : "",
+          mine: isMine,
           sort,
           page,
           limit: 12,
@@ -175,7 +206,18 @@ export default function ProductsPage() {
     return () => {
       active = false;
     };
-  }, [debouncedSearch, categoryFilter, statusFilter, sort, page, reloadTick]);
+  }, [
+    debouncedSearch,
+    categoryFilter,
+    statusFilter,
+    ownerFilter,
+    showManagementUI,
+    showAdminOwnerUI,
+    isMine,
+    sort,
+    page,
+    reloadTick,
+  ]);
 
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
@@ -194,13 +236,16 @@ export default function ProductsPage() {
     }
   };
 
-  const hasActiveFilters = Boolean(debouncedSearch || categoryFilter || statusFilter);
+  const hasActiveFilters = Boolean(
+    debouncedSearch || categoryFilter || (showManagementUI && statusFilter) || (showAdminOwnerUI && ownerFilter)
+  );
 
   const resetFilters = () => {
     setSearchInput("");
     setDebouncedSearch("");
     setCategoryFilter("");
     setStatusFilter("");
+    setOwnerFilter("");
     setSort("newest");
     setPage(1);
   };
@@ -238,10 +283,12 @@ export default function ProductsPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="space-y-1">
           <h1 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            Product catalogue
+            {isMine ? "My products" : "Product catalogue"}
           </h1>
           <p className="text-sm text-muted-foreground">
-            Manage SKUs, stock levels, AI-enhanced imagery, and localized descriptions.
+            {isMine
+              ? "View and manage only the products created by your account."
+              : "Manage SKUs, stock levels, AI-enhanced imagery, and localized descriptions."}
           </p>
         </div>
         <Button asChild size="default">
@@ -294,7 +341,7 @@ export default function ProductsPage() {
               type="search"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search by product name, SKU, category, or tag..."
+              placeholder="Search by product name, SKU, category, gender, material, or tag..."
               aria-label="Search products"
               className="pl-9"
             />
@@ -321,25 +368,49 @@ export default function ProductsPage() {
               </SelectContent>
             </Select>
 
-            <Select
-              value={statusFilter || ALL_VALUE}
-              onValueChange={(val) => {
-                setStatusFilter(val === ALL_VALUE ? "" : (val as ProductStatus));
-                setPage(1);
-              }}
-            >
-              <SelectTrigger className="w-[138px]" aria-label="Filter by status">
-                <SelectValue placeholder="All statuses" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL_VALUE}>All statuses</SelectItem>
-                {PRODUCT_STATUSES.map((s) => (
-                  <SelectItem key={s.value} value={s.value}>
-                    {s.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {showManagementUI ? (
+              <Select
+                value={statusFilter || ALL_VALUE}
+                onValueChange={(val) => {
+                  setStatusFilter(val === ALL_VALUE ? "" : (val as ProductStatus));
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger className="w-[144px]" aria-label="Filter by status">
+                  <SelectValue placeholder="All statuses" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_VALUE}>All statuses</SelectItem>
+                  {PRODUCT_STATUSES.map((s) => (
+                    <SelectItem key={s.value} value={s.value}>
+                      {s.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : null}
+
+            {showAdminOwnerUI ? (
+              <Select
+                value={ownerFilter || ALL_VALUE}
+                onValueChange={(val) => {
+                  setOwnerFilter(val === ALL_VALUE ? "" : val);
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger className="w-[180px]" aria-label="Filter by user">
+                  <SelectValue placeholder="All users" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_VALUE}>All users</SelectItem>
+                  {ownerOptions.map((owner) => (
+                    <SelectItem key={owner.id} value={owner.id}>
+                      {owner.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : null}
 
             <Select
               value={sort}
@@ -470,11 +541,15 @@ export default function ProductsPage() {
       ) : viewMode === "grid" ? (
         /* Grid View */
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {items.map((product) => (
+          {items.map((product, index) => (
             <ProductCard
               key={getEntityId(product)}
               product={product}
+              productNumber={(pagination.page - 1) * pagination.limit + index + 1}
               canManage={canManageProduct(user, product)}
+              fromMine={isMine}
+              showBadges={showManagementUI}
+              showOwner={showAdminOwnerUI}
               onDelete={setDeleteTarget}
             />
           ))}
@@ -486,20 +561,27 @@ export default function ProductsPage() {
             <table className="w-full text-left text-sm">
               <thead className="border-b border-border bg-muted/50 text-xs font-medium text-muted-foreground">
                 <tr>
+                  <th className="w-12 px-4 py-3 text-right">#</th>
                   <th className="px-4 py-3">Product</th>
                   <th className="px-4 py-3">SKU</th>
+                  <th className="px-4 py-3">Gender</th>
+                  <th className="px-4 py-3">Material</th>
                   <th className="px-4 py-3">Category</th>
                   <th className="px-4 py-3 text-right">Price</th>
                   <th className="px-4 py-3 text-right">Stock</th>
-                  <th className="px-4 py-3">Status</th>
+                  {showAdminOwnerUI ? <th className="px-4 py-3">Owner</th> : null}
+                  {showManagementUI ? <th className="px-4 py-3">Status</th> : null}
                   <th className="px-4 py-3">Languages</th>
                   <th className="px-4 py-3 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {items.map((product) => {
+                {items.map((product, index) => {
                   const id = getEntityId(product);
-                  const imageMeta = getProductImageMeta(product);
+                  const productNumber = (pagination.page - 1) * pagination.limit + index + 1;
+                  const galleryImages = getProductGalleryImages(product);
+                  const primaryImage = getPrimaryProductImage(product);
+                  const imageMeta = getProductImageMeta(primaryImage ?? product);
                   const manageable = canManageProduct(user, product);
                   const isOut = product.stock <= 0;
                   const isLow = product.stock > 0 && product.stock <= LOW_STOCK_THRESHOLD;
@@ -509,6 +591,9 @@ export default function ProductsPage() {
                       key={id}
                       className="transition-colors hover:bg-muted/35"
                     >
+                      <td className="whitespace-nowrap px-4 py-3 text-right text-xs font-medium tabular-nums text-muted-foreground">
+                        {productNumber}
+                      </td>
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-3">
                           <div className="relative h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-border bg-muted">
@@ -524,15 +609,20 @@ export default function ProductsPage() {
                                 <ImageIcon className="h-4 w-4 opacity-60" />
                               </div>
                             )}
+                            {galleryImages.length > 1 ? (
+                              <span className="absolute bottom-0.5 right-0.5 rounded bg-slate-950/80 px-1 text-[10px] font-medium text-white">
+                                +{galleryImages.length - 1}
+                              </span>
+                            ) : null}
                           </div>
                           <div className="min-w-0">
                             <Link
-                              href={`/products/${id}`}
-                              className="block max-w-[240px] truncate font-medium text-foreground hover:text-primary hover:underline"
+                              href={`/products/${id}${isMine ? "?from=mine" : ""}`}
+                              className="block max-w-[220px] truncate font-medium text-foreground hover:text-primary hover:underline"
                             >
                               {product.name}
                             </Link>
-                            {imageMeta.isEnhanced ? (
+                            {showManagementUI && imageMeta.isEnhanced ? (
                               <span className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-medium text-teal-700 dark:text-teal-300">
                                 <Sparkles className="h-3 w-3" aria-hidden="true" />
                                 AI enhanced
@@ -543,6 +633,12 @@ export default function ProductsPage() {
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">
                         {product.sku || "—"}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-xs text-foreground">
+                        {product.gender || "—"}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-xs text-foreground">
+                        {product.material || "—"}
                       </td>
                       <td className="whitespace-nowrap px-4 py-3 text-xs text-foreground">
                         {product.category}
@@ -558,20 +654,33 @@ export default function ProductsPage() {
                           {product.stock}
                         </Badge>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3">
-                        <Badge
-                          variant={
-                            product.status === "active"
-                              ? "success"
-                              : product.status === "draft"
-                                ? "warning"
-                                : "secondary"
-                          }
-                          className="capitalize"
-                        >
-                          {product.status}
-                        </Badge>
-                      </td>
+                      {showAdminOwnerUI ? (
+                        <td className="px-4 py-3 text-xs">
+                          <p className="whitespace-nowrap font-medium text-foreground">
+                            {product.ownerName || "Deleted user"}
+                          </p>
+                          {product.ownerEmail ? (
+                            <p className="whitespace-nowrap text-muted-foreground">
+                              {product.ownerEmail}
+                            </p>
+                          ) : null}
+                        </td>
+                      ) : null}
+                      {showManagementUI ? (
+                        <td className="whitespace-nowrap px-4 py-3">
+                          <Badge
+                            variant={
+                              product.status === "active"
+                                ? "success"
+                                : product.status === "non_active"
+                                  ? "warning"
+                                  : "secondary"
+                            }
+                          >
+                            {formatProductStatus(product.status)}
+                          </Badge>
+                        </td>
+                      ) : null}
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap gap-1">
                           {product.translations?.length ? (
@@ -592,7 +701,7 @@ export default function ProductsPage() {
                       <td className="whitespace-nowrap px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-1">
                           <Button variant="ghost" size="icon-sm" asChild>
-                            <Link href={`/products/${id}`} aria-label={`View ${product.name}`}>
+                            <Link href={`/products/${id}${isMine ? "?from=mine" : ""}`} aria-label={`View ${product.name}`}>
                               <Eye className="h-4 w-4" />
                             </Link>
                           </Button>
@@ -600,7 +709,7 @@ export default function ProductsPage() {
                             <>
                               <Button variant="ghost" size="icon-sm" asChild>
                                 <Link
-                                  href={`/products/${id}/edit`}
+                                  href={`/products/${id}/edit${isMine ? "?from=mine" : ""}`}
                                   aria-label={`Edit ${product.name}`}
                                 >
                                   <Edit3 className="h-4 w-4" />
@@ -671,5 +780,13 @@ export default function ProductsPage() {
         onConfirm={handleConfirmDelete}
       />
     </div>
+  );
+}
+
+export default function ProductsPage() {
+  return (
+    <React.Suspense fallback={<div className="min-h-[400px]" />}>
+      <ProductsPageInner />
+    </React.Suspense>
   );
 }

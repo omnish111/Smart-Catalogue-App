@@ -27,14 +27,6 @@ export function detectImageMimeFromBuffer(buffer: Buffer): AllowedImageMimeType 
     return 'image/png';
   }
 
-  // WebP: RIFF....WEBP
-  if (
-    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
-    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
-  ) {
-    return 'image/webp';
-  }
-
   return null;
 }
 
@@ -45,8 +37,6 @@ export function getExtensionForMime(mimeType: string): string {
       return '.jpg';
     case 'image/png':
       return '.png';
-    case 'image/webp':
-      return '.webp';
     default:
       return '.png';
   }
@@ -56,14 +46,14 @@ export function assertValidImageBuffer(buffer: Buffer, declaredMime?: string): A
   const detected = detectImageMimeFromBuffer(buffer);
   if (!detected) {
     throw AppError.badRequest(
-      'Invalid image file. Only JPEG, PNG, and WebP images are supported.',
+      'Invalid image file. Only JPG, JPEG, and PNG images are supported.',
       undefined,
       'INVALID_FILE_TYPE',
     );
   }
   if (declaredMime && !isAllowedImageMimeType(declaredMime)) {
     throw AppError.badRequest(
-      'Unsupported image MIME type. Only JPEG, PNG, and WebP are allowed.',
+      'Unsupported image MIME type. Only JPG, JPEG, and PNG are allowed.',
       undefined,
       'INVALID_FILE_TYPE',
     );

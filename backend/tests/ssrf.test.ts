@@ -53,7 +53,8 @@ describe('SSRF protection for URL-based image enhancement', () => {
   });
 
   it('returns 400 when enhance-image receives an SSRF URL', async () => {
-    process.env.GEMINI_API_KEY = 'fake-test-key';
+    process.env.CLOUDFLARE_ACCOUNT_ID = 'fake-account-id';
+    process.env.CLOUDFLARE_API_TOKEN = 'fake-cf-token';
     const passwordHash = await bcrypt.hash('Password123!', 4);
     await UserModel.create({
       name: 'SSRF Tester',

@@ -54,6 +54,14 @@ export function createApp() {
     }),
   );
 
+  app.get('/', (_req, res) => {
+    res.status(200).json({
+      name: 'Catalogue App API',
+      status: 'ok',
+      health: '/api/health',
+    });
+  });
+
   app.use('/api', generalApiLimiter, apiRouter);
 
   app.use(notFoundMiddleware);

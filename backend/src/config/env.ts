@@ -31,6 +31,10 @@ const envSchema = z.object({
   GEMINI_IMAGE_MODEL: z.string().default('gemini-nano-banana-2.1'),
   GEMINI_TEXT_MODEL: z.string().default('gemini-3.8-flash'),
 
+  CLOUDFLARE_ACCOUNT_ID: z.string().optional(),
+  CLOUDFLARE_API_TOKEN: z.string().optional(),
+  CLOUDFLARE_IMAGE_MODEL: z.string().default('@cf/black-forest-labs/flux-2-klein-4b'),
+
   AZURE_TRANSLATOR_KEY: z.string().optional(),
   AZURE_TRANSLATOR_REGION: z.string().optional(),
   AZURE_TRANSLATOR_ENDPOINT: z.string().default('https://api.cognitive.microsofttranslator.com'),
@@ -96,6 +100,11 @@ export const env = {
   GEMINI_IMAGE_MODEL: nonEmpty(raw.GEMINI_IMAGE_MODEL) ?? 'gemini-nano-banana-2.1',
   GEMINI_TEXT_MODEL: nonEmpty(raw.GEMINI_TEXT_MODEL) ?? 'gemini-3.8-flash',
 
+  CLOUDFLARE_ACCOUNT_ID: nonEmpty(raw.CLOUDFLARE_ACCOUNT_ID),
+  CLOUDFLARE_API_TOKEN: nonEmpty(raw.CLOUDFLARE_API_TOKEN),
+  CLOUDFLARE_IMAGE_MODEL:
+    nonEmpty(raw.CLOUDFLARE_IMAGE_MODEL) ?? '@cf/black-forest-labs/flux-2-klein-4b',
+
   AZURE_TRANSLATOR_KEY: nonEmpty(raw.AZURE_TRANSLATOR_KEY),
   AZURE_TRANSLATOR_REGION: nonEmpty(raw.AZURE_TRANSLATOR_REGION),
   AZURE_TRANSLATOR_ENDPOINT:
@@ -126,6 +135,10 @@ export function getRuntimeConfig() {
   const geminiApiKey = nonEmpty(process.env.GEMINI_API_KEY);
   const geminiImageModel = nonEmpty(process.env.GEMINI_IMAGE_MODEL) ?? env.GEMINI_IMAGE_MODEL;
   const geminiTextModel = nonEmpty(process.env.GEMINI_TEXT_MODEL) ?? env.GEMINI_TEXT_MODEL;
+  const cloudflareAccountId = nonEmpty(process.env.CLOUDFLARE_ACCOUNT_ID);
+  const cloudflareApiToken = nonEmpty(process.env.CLOUDFLARE_API_TOKEN);
+  const cloudflareImageModel =
+    nonEmpty(process.env.CLOUDFLARE_IMAGE_MODEL) ?? env.CLOUDFLARE_IMAGE_MODEL;
   const azureTranslatorKey = nonEmpty(process.env.AZURE_TRANSLATOR_KEY);
   const azureTranslatorRegion = nonEmpty(process.env.AZURE_TRANSLATOR_REGION);
   const azureTranslatorEndpoint = (
@@ -146,6 +159,9 @@ export function getRuntimeConfig() {
     geminiApiKey,
     geminiImageModel,
     geminiTextModel,
+    cloudflareAccountId,
+    cloudflareApiToken,
+    cloudflareImageModel,
     azureTranslatorKey,
     azureTranslatorRegion,
     azureTranslatorEndpoint,
@@ -163,8 +179,12 @@ export function getIntegrationStatus() {
     storageProvider: cfg.storageProvider,
     integrations: {
       geminiImage: {
-        configured: Boolean(cfg.geminiApiKey),
-        model: cfg.geminiImageModel,
+        configured: Boolean(cfg.cloudflareAccountId && cfg.cloudflareApiToken),
+        model: cfg.cloudflareImageModel,
+      },
+      cloudflareImage: {
+        configured: Boolean(cfg.cloudflareAccountId && cfg.cloudflareApiToken),
+        model: cfg.cloudflareImageModel,
       },
       geminiText: {
         configured: Boolean(cfg.geminiApiKey),

@@ -7,6 +7,16 @@ import { UserModel } from '../src/models/user.model';
 const app = createApp();
 
 describe('Health & Authentication API', () => {
+  it('returns API status on GET /', async () => {
+    const res = await request(app).get('/');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      name: 'Catalogue App API',
+      status: 'ok',
+      health: '/api/health',
+    });
+  });
+
   it('returns health status and integration configuration flags', async () => {
     const res = await request(app).get('/api/health');
     expect(res.status).toBe(200);
@@ -15,6 +25,7 @@ describe('Health & Authentication API', () => {
     expect(res.body.storageProvider).toBe('local');
     expect(res.body.integrations).toMatchObject({
       geminiImage: { configured: false, model: expect.any(String) },
+      cloudflareImage: { configured: false, model: expect.any(String) },
       geminiText: { configured: false, model: expect.any(String) },
       azureTranslator: { configured: false },
       imagekit: { configured: false },

@@ -152,7 +152,7 @@ export async function fetchSafeExternalImage(
         redirect: 'manual',
         signal: AbortSignal.timeout(timeoutMs),
         headers: {
-          Accept: 'image/jpeg,image/png,image/webp;q=0.9,*/*;q=0.1',
+          Accept: 'image/jpeg,image/png;q=0.9,*/*;q=0.1',
           'User-Agent': 'CatalogueApp-ImageFetcher/1.0',
         },
       });
@@ -183,14 +183,14 @@ export async function fetchSafeExternalImage(
     if (contentLengthHeader) {
       const contentLength = Number(contentLengthHeader);
       if (Number.isFinite(contentLength) && contentLength > maxBytes) {
-        throw AppError.payloadTooLarge('Remote image exceeds the 5 MB size limit.');
+        throw AppError.payloadTooLarge('Remote image exceeds the 10 MB size limit.');
       }
     }
 
     const contentType = response.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
     if (contentType && !contentType.startsWith('image/')) {
       throw AppError.badRequest(
-        'The provided URL does not point to a supported image (JPEG, PNG, or WebP).',
+        'The provided URL does not point to a supported image (JPG, JPEG, or PNG).',
         undefined,
         'INVALID_FILE_TYPE',
       );
@@ -210,7 +210,7 @@ export async function fetchSafeExternalImage(
       total += value.byteLength;
       if (total > maxBytes) {
         await reader.cancel().catch(() => undefined);
-        throw AppError.payloadTooLarge('Remote image exceeds the 5 MB size limit.');
+        throw AppError.payloadTooLarge('Remote image exceeds the 10 MB size limit.');
       }
       chunks.push(value);
     }

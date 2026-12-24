@@ -10,7 +10,7 @@ export interface EnhanceOrGenerateImageInput {
   mode: EnhanceMode;
   file?: { buffer: Buffer; mimetype: string };
   imageUrl?: string;
-  preset: EnhancePreset;
+  preset?: EnhancePreset | null;
   prompt?: string;
   productName?: string;
   category?: string;
@@ -22,20 +22,23 @@ export interface EnhanceOrGenerateImageResult {
   storageProvider: StorageProvider;
   storageKey: string | null;
   enhancedStorageKey: string;
-  preset: EnhancePreset;
+  preset: EnhancePreset | null;
   model: string;
   provider: 'gemini-image';
 }
 
+const NEUTRAL_ENHANCE_FALLBACK =
+  'Professionally enhance this product photograph with clean balanced exposure, crisp sharpness, and accurate true-to-life colors while preserving exact product shape, fabric texture, colors, labels, and logos.';
+
 const PRESET_INSTRUCTIONS: Readonly<Record<EnhancePreset, string>> = {
   studio_lighting:
-    'Enhance this product photograph with balanced softbox studio lighting, crisp natural shadows, accurate color rendition, and subtle highlight separation suitable for a premium e-commerce catalogue.',
+    'STRICTLY apply professional studio lighting: transform the lighting into soft diffused dual-softbox studio key lighting with clean fill, balanced exposure, natural shadows, subtle highlight separation, and true-to-life color rendition suitable for a premium catalogue.',
   clean_white_bg:
-    'Isolate the exact product cleanly onto a seamless pure white studio background (#FFFFFF) with a soft, natural contact shadow underneath. Keep product shape, textures, labels, and logos completely faithful.',
+    'STRICTLY remove the entire existing background and place this exact product isolated on a seamless, solid pure white studio background (#FFFFFF) with only a soft, natural contact shadow directly beneath it. Leave zero original background elements or clutter.',
   lifestyle_upgrade:
-    'Place this exact product naturally in a refined, minimalist editorial lifestyle scene with complementary natural props, warm diffused daylight, and shallow depth of field while keeping the product as the sharp hero subject.',
+    'STRICTLY place this exact product naturally into a refined, minimalist editorial lifestyle scene with tasteful neutral surfaces, warm diffused natural daylight, subtle complementary props, and shallow depth of field while keeping the product as the sharp hero subject.',
   sharp_ecommerce:
-    'Professionally retouch this product image for e-commerce: improve sharpness, clarity, white balance, micro-contrast, and framing while preserving exact product proportions, materials, and branding.',
+    'STRICTLY apply crisp e-commerce retouching: enhance sharpness, micro-contrast, white balance, fabric weave/stitching clarity, and noise reduction with clean centered storefront framing while preserving exact product proportions, materials, and branding.',
 };
 
 function extractInlineImage(response: {
@@ -62,7 +65,7 @@ function extractInlineImage(response: {
   return null;
 }
 
-function mapGeminiError(err: unknown, contextLabel: string, model: string, envVarName: string): AppError {
+function mapGeminiError(err: unknown): AppError {
   if (err instanceof AppError) return err;
 
   const status =
@@ -74,143 +77,131 @@ function mapGeminiError(err: unknown, contextLabel: string, model: string, envVa
 
   if (status === 429 || lower.includes('quota') || lower.includes('rate limit') || lower.includes('resource_exhausted')) {
     return AppError.tooManyRequests(
-      `Gemini ${contextLabel} rate limit reached. Please wait a moment and try again.`,
+      'Too many requests. Please wait a moment and try again.',
       'GEMINI_RATE_LIMITED',
     );
   }
   if (lower.includes('timeout') || lower.includes('timed out') || lower.includes('abort')) {
-    return AppError.gatewayTimeout(`Gemini ${contextLabel} request timed out. Please try again.`);
+    return AppError.gatewayTimeout('Failed to enhance image. Please try again.');
   }
   if (status === 401 || status === 403 || lower.includes('api key')) {
-    return AppError.badGateway(
-      `Gemini ${contextLabel} authentication failed. Verify GEMINI_API_KEY configuration.`,
-      'GEMINI_AUTH_ERROR',
-    );
+    return AppError.badGateway('Failed to enhance image.', 'GEMINI_AUTH_ERROR');
   }
   if (status === 404 || lower.includes('not_found') || lower.includes('not found')) {
-    return AppError.badGateway(
-      `Configured Gemini model "${model}" was not found or is unsupported. Update ${envVarName} in backend/.env.`,
-      'GEMINI_MODEL_NOT_FOUND',
-    );
+    return AppError.badGateway('Failed to enhance image.', 'GEMINI_MODEL_NOT_FOUND');
   }
-  return AppError.badGateway(
-    `Gemini ${contextLabel} service failed to complete the request.`,
-    'GEMINI_UPSTREAM_ERROR',
-  );
+  return AppError.badGateway('Failed to enhance image.', 'GEMINI_UPSTREAM_ERROR');
 }
 
 export function buildImagePrompt(input: EnhanceOrGenerateImageInput): string {
-  const presetPrompt = PRESET_INSTRUCTIONS[input.preset];
-  const extra = input.prompt?.trim();
+  const userDirection = input.prompt?.trim();
   const productContext = [
     input.productName ? `Product: ${input.productName.trim()}.` : '',
     input.category ? `Category: ${input.category.trim()}.` : '',
   ]
     .filter(Boolean)
     .join(' ');
+  const fidelityRule =
+    'Preserve the exact product identity, garment design, fabric texture, colors, labels, and logos. No watermarks and no overlaid text.';
 
-  if (input.mode === 'generate') {
-    const core = extra
-      ? `Generate a high-resolution studio product photograph for e-commerce: ${extra}.`
-      : `Generate a high-resolution studio product photograph for e-commerce showcasing ${input.productName?.trim() || 'a modern artisan consumer product'}.`;
-    return [core, productContext, presetPrompt, 'No watermarks, no overlaid UI text, realistic materials and lighting.']
+  // Case 1: Preset selected — strictly follow the selected preset (plus optional user direction)
+  if (input.preset) {
+    return [
+      PRESET_INSTRUCTIONS[input.preset],
+      userDirection ? `Additional user art direction: ${userDirection}.` : '',
+      productContext,
+      fidelityRule,
+    ]
       .filter(Boolean)
       .join(' ');
   }
 
-  return [
-    presetPrompt,
-    productContext,
-    extra ? `Additional direction: ${extra}.` : '',
-    'Do not alter the product identity, add watermarks, or overlay text.',
-  ]
-    .filter(Boolean)
-    .join(' ');
+  // Case 2: No preset selected + user wrote a prompt — follow ONLY user direction (no preset injected)
+  if (userDirection) {
+    return [userDirection, productContext, fidelityRule].filter(Boolean).join(' ');
+  }
+
+  // Case 3: Neither preset nor prompt provided — neutral enhancement only (no forced background/scene preset)
+  return [NEUTRAL_ENHANCE_FALLBACK, productContext, fidelityRule].filter(Boolean).join(' ');
 }
 
 export async function enhanceOrGenerateImage(
   input: EnhanceOrGenerateImageInput,
 ): Promise<EnhanceOrGenerateImageResult> {
+  if (input.mode !== 'enhance') {
+    throw AppError.badRequest(
+      'Only upload-based image enhancement mode is supported.',
+      { mode: 'Only "enhance" mode is supported.' },
+      'VALIDATION_ERROR',
+    );
+  }
+
+  if (!input.file && !input.imageUrl?.trim()) {
+    throw AppError.badRequest('Please upload image', { image: 'Please upload image' }, 'IMAGE_REQUIRED');
+  }
+
+  if (!input.file && input.imageUrl) {
+    const lowerUrl = input.imageUrl.trim().toLowerCase();
+    if (lowerUrl.startsWith('/samples/') || lowerUrl.startsWith('data:image/svg+xml')) {
+      throw new AppError({
+        statusCode: 400,
+        code: 'UNSUPPORTED_IMAGE_FORMAT',
+        severity: 'warning',
+        message: 'SVG sample illustrations cannot be enhanced directly. Please upload a JPG, JPEG, or PNG image.',
+        fieldErrors: {
+          imageUrl: 'Please upload a JPG, JPEG, or PNG image.',
+        },
+      });
+    }
+  }
+
   const cfg = getRuntimeConfig();
   if (!cfg.geminiApiKey) {
     throw AppError.serviceUnavailable(
-      'Gemini image service is not configured. Missing environment variable: GEMINI_API_KEY.',
+      'Failed to enhance image. Service is not configured.',
       'GEMINI_NOT_CONFIGURED',
     );
   }
 
-  let sourceBuffer: Buffer | undefined;
-  let sourceMimeType: string | undefined;
-  let originalStoredUrl: string | null = null;
-  let originalStoredKey: string | null = null;
+  let sourceBuffer: Buffer;
+  let sourceMimeType: string;
 
-  if (input.mode === 'enhance') {
-    if (input.file) {
-      sourceMimeType = assertValidImageBuffer(input.file.buffer, input.file.mimetype);
-      sourceBuffer = input.file.buffer;
-    } else if (input.imageUrl) {
-      const trimmedUrl = input.imageUrl.trim();
-      const lowerUrl = trimmedUrl.toLowerCase();
-      if (lowerUrl.startsWith('/samples/') || lowerUrl.startsWith('data:image/svg+xml')) {
-        throw new AppError({
-          statusCode: 400,
-          code: 'UNSUPPORTED_IMAGE_FORMAT',
-          severity: 'warning',
-          message:
-            'SVG sample illustrations cannot be enhanced directly. Upload a JPEG, PNG, or WebP image or switch to Generate mode.',
-          fieldErrors: {
-            imageUrl: 'Upload a JPEG, PNG, or WebP image or use Generate mode.',
-          },
-        });
-      }
-
-      const localImage = await readLocalImageBuffer(trimmedUrl);
-      if (localImage) {
-        sourceBuffer = localImage.buffer;
-        sourceMimeType = localImage.mimeType;
-      } else {
-        const fetched = await fetchSafeExternalImage(trimmedUrl);
-        sourceBuffer = fetched.buffer;
-        sourceMimeType = fetched.mimeType;
-      }
-    } else {
-      throw AppError.badRequest(
-        'Provide an image file upload or a public imageUrl for enhance mode.',
-        { image: 'Source image is required when mode is "enhance".' },
-      );
-    }
-
-    // Persist original image so UI can render before/after comparison reliably
-    const originalSaved = await saveImage(sourceBuffer, sourceMimeType, { prefix: 'orig' });
-    originalStoredUrl = originalSaved.url;
-    originalStoredKey = originalSaved.storageKey;
+  if (input.file) {
+    sourceMimeType = assertValidImageBuffer(input.file.buffer, input.file.mimetype);
+    sourceBuffer = input.file.buffer;
   } else {
-    if (!input.prompt?.trim() && !input.productName?.trim()) {
-      throw AppError.badRequest(
-        'Provide a prompt or productName when generating a new product image.',
-        { prompt: 'Enter a prompt or product name to generate an image.' },
-      );
+    const trimmedUrl = input.imageUrl!.trim();
+    const localImage = await readLocalImageBuffer(trimmedUrl);
+    if (localImage) {
+      sourceBuffer = localImage.buffer;
+      sourceMimeType = localImage.mimeType;
+    } else {
+      const fetched = await fetchSafeExternalImage(trimmedUrl);
+      sourceBuffer = fetched.buffer;
+      sourceMimeType = fetched.mimeType;
     }
   }
 
+  // Persist original image so UI can render before/after comparison reliably
+  const originalSaved = await saveImage(sourceBuffer, sourceMimeType, { prefix: 'orig' });
+  const originalStoredUrl = originalSaved.url;
+  const originalStoredKey = originalSaved.storageKey;
+
   const promptText = buildImagePrompt(input);
-  const contents =
-    input.mode === 'enhance' && sourceBuffer && sourceMimeType
-      ? [
-          {
-            role: 'user',
-            parts: [
-              { text: promptText },
-              {
-                inlineData: {
-                  mimeType: sourceMimeType,
-                  data: sourceBuffer.toString('base64'),
-                },
-              },
-            ],
+  const contents = [
+    {
+      role: 'user',
+      parts: [
+        { text: promptText },
+        {
+          inlineData: {
+            mimeType: sourceMimeType,
+            data: sourceBuffer.toString('base64'),
           },
-        ]
-      : promptText;
+        },
+      ],
+    },
+  ];
 
   const ai = new GoogleGenAI({ apiKey: cfg.geminiApiKey });
   const model = cfg.geminiImageModel;
@@ -238,27 +229,24 @@ export async function enhanceOrGenerateImage(
       extracted = extractInlineImage(fallbackAttempt);
     }
   } catch (err) {
-    throw mapGeminiError(err, 'image', model, 'GEMINI_IMAGE_MODEL');
+    throw mapGeminiError(err);
   }
 
   if (!extracted) {
-    throw AppError.badGateway(
-      'Gemini did not return an image. Try adjusting your prompt or switching GEMINI_IMAGE_MODEL.',
-      'GEMINI_NO_IMAGE_RETURNED',
-    );
+    throw AppError.badGateway('Failed to enhance image.', 'GEMINI_NO_IMAGE_RETURNED');
   }
 
   const enhancedSaved = await saveImage(extracted.buffer, extracted.mimeType, {
-    prefix: input.mode === 'generate' ? 'gen' : 'enh',
+    prefix: 'enh',
   });
 
   return {
-    originalUrl: originalStoredUrl ?? (input.imageUrl ? input.imageUrl : null),
+    originalUrl: originalStoredUrl,
     enhancedUrl: enhancedSaved.url,
     storageProvider: enhancedSaved.storageProvider,
     storageKey: originalStoredKey,
     enhancedStorageKey: enhancedSaved.storageKey,
-    preset: input.preset,
+    preset: input.preset ?? null,
     model,
     provider: 'gemini-image',
   };
