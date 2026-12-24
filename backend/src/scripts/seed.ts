@@ -23,13 +23,13 @@ function getSeedCredentials() {
   return {
     admin: {
       name: env.SEED_ADMIN_NAME ?? 'Catalogue Admin',
-      email: (env.SEED_ADMIN_EMAIL ?? 'admin@catalogue.local').toLowerCase(),
-      password: env.SEED_ADMIN_PASSWORD ?? 'Admin1234!',
+      email: (env.SEED_ADMIN_EMAIL ?? 'demo-admin@example.com').toLowerCase(),
+      password: env.SEED_ADMIN_PASSWORD ?? 'ChangeMeAdmin#2026',
     },
     editor: {
       name: env.SEED_USER_NAME ?? 'Demo Editor',
-      email: (env.SEED_USER_EMAIL ?? 'editor@catalogue.local').toLowerCase(),
-      password: env.SEED_USER_PASSWORD ?? 'Editor1234!',
+      email: (env.SEED_USER_EMAIL ?? 'demo-user@example.com').toLowerCase(),
+      password: env.SEED_USER_PASSWORD ?? 'ChangeMeUser#2026',
     },
   };
 }

@@ -118,12 +118,12 @@ mkdir .mongodb-data -Force
 npm run seed
 ```
 
-Default **development-only** seeded accounts (overridable via `SEED_*` variables in `backend/.env`):
+Configure seed accounts via `SEED_*` variables in `backend/.env` (git-ignored — **never commit real credentials**). Default **development-only** placeholder accounts if unset:
 
 | Role | Email | Password |
 | --- | --- | --- |
-| **Admin** | `admin@catalogue.local` | `Admin1234!` |
-| **User (Editor)** | `editor@catalogue.local` | `Editor1234!` |
+| **Admin** | `demo-admin@example.com` | `ChangeMeAdmin#2026` |
+| **User (Editor)** | `demo-user@example.com` | `ChangeMeUser#2026` |
 
 ### 5. Start the application
 
